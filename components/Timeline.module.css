@@ -1,0 +1,217 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.timelineToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.toolbarLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.toolbarActions {
+  display: flex;
+  gap: 6px;
+}
+
+.toolbarActions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel-inset);
+  color: var(--text-soft);
+  font-size: 11.5px;
+}
+
+.toolbarActions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cueList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.cueRow {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--white);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cueRow:hover {
+  border-color: var(--border-strong);
+}
+
+.cueRow.active {
+  border-color: rgba(28, 31, 28, 0.2);
+  background: var(--accent-soft);
+}
+
+.cueRow.active .cueNumber {
+  color: var(--ink);
+}
+
+.cueRow.invalid {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.playButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-inset);
+  color: var(--accent-bright);
+}
+
+.playButton:hover {
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
+}
+
+.cueNumber {
+  flex: 0 0 auto;
+  color: var(--accent-bright);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.timeInputs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.timeInputs input {
+  width: 68px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-inset);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.timeInputs input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.rowActions button {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.rowActions button:hover:not(:disabled) {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+}
+
+.rowActions button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.rowActions .danger:hover:not(:disabled) {
+  border-color: rgba(239, 68, 68, 0.3);
+  color: var(--red);
+}
+
+.cueRow textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-inset);
+  color: var(--text);
+  font-family: var(--font-caption);
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.cueRow textarea:focus {
+  border-color: rgba(28, 31, 28, 0.35);
+  outline: none;
+}
+
+.cueRow textarea::selection {
+  background: var(--lime-accent);
+  color: var(--ink);
+}
+
+.errorText {
+  margin-top: 6px;
+  color: var(--red);
+  font-size: 11px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 620px) {
+  .rowTop {
+    flex-wrap: wrap;
+  }
+
+  .rowActions {
+    flex-basis: 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+}

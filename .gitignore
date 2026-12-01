@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Local environment (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+
+# Logs and coverage
+*.log
+coverage/
+.vitest/
+
+# Editor / OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local caches/tmp
+.npm-cache/
+.tmp/
