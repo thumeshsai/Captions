@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { UserButton } from "@clerk/nextjs";
 import {
   AlertCircle,
   Captions,
@@ -34,6 +33,7 @@ import {
   CAPTION_FONT_MIN,
   CAPTION_FONT_OPTIONS,
   CAPTION_FONT_MAX,
+  CAPTION_FONT_STACK,
   CAPTION_POSITION_OPTIONS,
   CAPTION_STYLE_OPTIONS,
   CAPTION_STYLE_PRESETS,
@@ -551,6 +551,7 @@ export default function Home() {
         position: captionSettings.position,
         captionStyle: captionSettings.captionStyle,
         highlightColor: captionSettings.highlightColor,
+        fontFamily: CAPTION_FONT_STACK[captionSettings.font],
         onProgress: (p) => setExportProgress(Math.round(p)),
       });
     } catch (cause) {
@@ -607,7 +608,6 @@ export default function Home() {
         <div className={styles.topMeta}>
           <LockKeyhole size={14} aria-hidden="true" />
           Local-first audio extraction
-          <UserButton />
         </div>
       </header>
 

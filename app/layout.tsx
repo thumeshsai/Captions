@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
 import {
   Bebas_Neue,
   Inter,
@@ -92,10 +91,69 @@ const notoMalayalam = Noto_Sans_Malayalam({
   display: "swap",
 });
 
+const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "Captions",
+  metadataBase: siteUrl,
+  title: {
+    default: "Captions - Word-timed subtitles for Indian-language reels",
+    template: "%s | Captions",
+  },
   description:
-    "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT and VTT.",
+    "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
+  applicationName: "Captions",
+  keywords: [
+    "subtitles",
+    "captions",
+    "Telugu subtitles",
+    "Hindi subtitles",
+    "Tamil subtitles",
+    "Kannada subtitles",
+    "Malayalam subtitles",
+    "Indian language captions",
+    "SRT export",
+    "VTT export",
+    "word-timed captions",
+    "reels subtitles",
+  ],
+  authors: [{ name: "Captions" }],
+  creator: "Captions",
+  publisher: "Captions",
+  category: "video",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Captions",
+    title: "Captions - Word-timed subtitles for Indian-language reels",
+    description:
+      "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Captions - Word-timed subtitles for Indian-language reels",
+    description:
+      "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export const viewport: Viewport = {
@@ -105,25 +163,23 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
-      <html
-        lang="en"
-        className={[
-          plusJakarta.variable,
-          inter.variable,
-          jetbrainsMono.variable,
-          montserrat.variable,
-          poppins.variable,
-          bebasNeue.variable,
-          notoTelugu.variable,
-          notoDevanagari.variable,
-          notoTamil.variable,
-          notoKannada.variable,
-          notoMalayalam.variable,
-        ].join(" ")}
-      >
-        <body>{children}</body>
-      </html>
-    </ClerkProvider>
+    <html
+      lang="en"
+      className={[
+        plusJakarta.variable,
+        inter.variable,
+        jetbrainsMono.variable,
+        montserrat.variable,
+        poppins.variable,
+        bebasNeue.variable,
+        notoTelugu.variable,
+        notoDevanagari.variable,
+        notoTamil.variable,
+        notoKannada.variable,
+        notoMalayalam.variable,
+      ].join(" ")}
+    >
+      <body>{children}</body>
+    </html>
   );
 }
