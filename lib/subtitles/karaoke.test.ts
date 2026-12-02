@@ -5,7 +5,10 @@ import {
   cueWithAlignedWords,
   distributeWordTimings,
   findActiveWordIndex,
+  findHighlightIndex,
+  HIGHLIGHT_HOLD_SEC,
   hasActiveWord,
+  maxPlausibleWordSec,
   wordsForTextRange,
 } from "./karaoke";
 import type { Cue } from "./types";
@@ -126,5 +129,49 @@ describe("karaoke word alignment", () => {
     expect(first.map((word) => word.text)).toEqual(["one", "two"]);
     expect(second[0].start).toBeGreaterThanOrEqual(2);
     expect(second[1].end).toBe(4);
+  });
+
+  it("keeps the last word lit briefly after it ends, then turns off during a pause", () => {
+    const words = [
+      { text: "hello", start: 1, end: 1.4 },
+      { text: "world", start: 2.5, end: 2.9 },
+    ];
+    expect(findHighlightIndex(words, 0.5)).toBeNull(); // before the first word
+    expect(findHighlightIndex(words, 1.2)).toBe(0); // speaking
+    expect(findHighlightIndex(words, 1.4 + HIGHLIGHT_HOLD_SEC - 0.01)).toBe(0); // short hold
+    expect(findHighlightIndex(words, 1.4 + HIGHLIGHT_HOLD_SEC + 0.05)).toBeNull(); // pause
+    expect(findHighlightIndex(words, 2.45)).toBeNull(); // never jumps ahead of the speaker
+    expect(findHighlightIndex(words, 2.6)).toBe(1);
+  });
+
+  it("stops highlighting a word the recognizer stretched across a pause", () => {
+    const words = [
+      { text: "so", start: 0, end: 4 }, // end stretched through ~3.5s of silence
+      { text: "now", start: 4.2, end: 4.6 },
+    ];
+    const limit = maxPlausibleWordSec("so");
+    expect(findHighlightIndex(words, 0.2)).toBe(0);
+    expect(findHighlightIndex(words, limit + HIGHLIGHT_HOLD_SEC + 0.05)).toBeNull();
+    expect(findHighlightIndex(words, 2)).toBeNull(); // silent, nothing lit
+    expect(findHighlightIndex(words, 4.3)).toBe(1);
+    // the stored timing itself is not modified
+    expect(words[0].end).toBe(4);
+  });
+
+  it("does not trim normal words", () => {
+    const cue: Cue = {
+      id: "c",
+      start: 0,
+      end: 1,
+      text: "hello world",
+      words: [
+        { text: "hello", start: 0, end: 0.45 },
+        { text: "world", start: 0.5, end: 1 },
+      ],
+    };
+    expect(alignCueWords(cue).map((w) => [w.start, w.end])).toEqual([
+      [0, 0.45],
+      [0.5, 1],
+    ]);
   });
 });

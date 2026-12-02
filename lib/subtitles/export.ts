@@ -121,3 +121,170 @@ export async function copyTranscript(cues: Cue[]): Promise<void> {
   if (!text || typeof navigator === "undefined" || !navigator.clipboard) return;
   await navigator.clipboard.writeText(text);
 }
+export async function downloadVideoWithCaptions(
+  media: HTMLVideoElement,
+  cues: Cue[],
+  fileName: string,
+  options?: { fontSize?: number; position?: "top" | "middle" | "bottom" },
+): Promise<void> {
+  if (typeof document === "undefined") return;
+  if (typeof MediaRecorder === "undefined") {
+    throw new Error("Video export is not supported in this browser.");
+  }
+
+  const width = media.videoWidth || 1280;
+  const height = media.videoHeight || 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not create canvas for video export.");
+
+  const stream = canvas.captureStream(30);
+  const mediaWithCapture = media as unknown as HTMLMediaElement & { captureStream?: () => MediaStream };
+  const audioStream = typeof mediaWithCapture.captureStream === "function" ? mediaWithCapture.captureStream() : null;
+  audioStream?.getAudioTracks().forEach((track) => stream.addTrack(track));
+
+  const mimeCandidates = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
+  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data);
+  };
+
+  const wasPaused = media.paused;
+  const prevTime = media.currentTime;
+  const prevMuted = media.muted;
+  const fontSize = options?.fontSize ?? 42;
+  const position = options?.position ?? "bottom";
+
+  const activeCueText = (t: number) => cues.find((c) => t >= c.start && t < c.end)?.text?.trim() ?? "";
+
+  const drawFrame = () => {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, width, height);
+    try {
+      ctx.drawImage(media, 0, 0, width, height);
+    } catch {
+      // ignore draw failures
+    }
+    const text = activeCueText(media.currentTime);
+    if (text) {
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      ctx.font = `600 ${fontSize}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const lineHeight = fontSize * 1.35;
+      const totalH = lines.length * lineHeight;
+      let y = height - totalH / 2 - height * 0.08;
+      if (position === "top") y = height * 0.1 + totalH / 2;
+      if (position === "middle") y = height / 2;
+      for (const line of lines) {
+        ctx.lineWidth = Math.max(4, fontSize * 0.12);
+        ctx.strokeStyle = "rgba(0,0,0,0.85)";
+        ctx.strokeText(line, width / 2, y);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(line, width / 2, y);
+        y += lineHeight;
+      }
+    }
+  };
+
+  const waitFor = (event: keyof HTMLMediaElementEventMap, timeoutMs = 5000) =>
+    new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        media.removeEventListener(event, onEvent);
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const onEvent = () => finish();
+      const timer = window.setTimeout(finish, timeoutMs);
+      media.addEventListener(event, onEvent, { once: true });
+    });
+
+  const restore = () => {
+    media.pause();
+    media.muted = prevMuted;
+    try {
+      media.currentTime = prevTime;
+    } catch {
+      // ignore
+    }
+  };
+
+  try {
+    media.pause();
+    media.muted = false;
+    if (Math.abs(media.currentTime) > 0.01) {
+      media.currentTime = 0;
+      await waitFor("seeked");
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      let raf = 0;
+      const cleanup = () => {
+        cancelAnimationFrame(raf);
+        media.removeEventListener("ended", onEnded);
+        media.removeEventListener("error", onError);
+      };
+      const stop = () => {
+        cleanup();
+        if (recorder.state !== "inactive") recorder.stop();
+      };
+      const onEnded = () => stop();
+      const onError = () => {
+        cleanup();
+        if (recorder.state !== "inactive") recorder.stop();
+        reject(new Error("Media playback failed during export."));
+      };
+      recorder.onstop = () => resolve();
+      recorder.onerror = () => {
+        cleanup();
+        reject(new Error("Video export failed."));
+      };
+
+      media.addEventListener("ended", onEnded);
+      media.addEventListener("error", onError);
+
+      const tick = () => {
+        drawFrame();
+        raf = requestAnimationFrame(tick);
+      };
+
+      recorder.start(250);
+      drawFrame();
+      void media.play().then(() => tick()).catch((err) => {
+        cleanup();
+        if (recorder.state !== "inactive") recorder.stop();
+        reject(err instanceof Error ? err : new Error("Could not start video export playback."));
+      });
+    });
+  } finally {
+    restore();
+    if (!wasPaused) {
+      try {
+        await media.play();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (!chunks.length) {
+    throw new Error("No video data was captured. Try again in a supported browser.");
+  }
+
+  const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${toDownloadBaseName(fileName)}.captions.webm`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

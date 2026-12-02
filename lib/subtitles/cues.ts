@@ -9,6 +9,7 @@ const DEFAULT_OPTIONS: Required<CueBuildOptions> = {
   maxCharsPerLine: CAPTION_CONFIG.maxChars,
   maxLines: 1,
   pauseBreakSec: CAPTION_CONFIG.pauseThresholdSec,
+  adaptivePause: true,
   minCueDurationSec: CAPTION_CONFIG.minDurationSec,
   maxCueDurationSec: CAPTION_CONFIG.maxChunkDurationSec,
   minGapSec: 0,
@@ -164,54 +165,104 @@ export function buildCues(
   });
 }
 
-function buildFromWords(items: TimedItem[], opts: Required<CueBuildOptions>): CueDraft[] {
-  const drafts: CueDraft[] = [];
-  let current: TimedItem[] = [];
+/**
+ * Pause length that counts as a "natural" break for this speaker.
+ * Fast speakers keep the base threshold; slow speakers (long gaps between
+ * every word) get a larger one so only their real pauses split a cue.
+ */
+export function adaptivePauseThreshold(items: { start: number; end: number }[], base: number): number {
+  const gaps: number[] = [];
+  for (let i = 1; i < items.length; i += 1) {
+    gaps.push(Math.max(0, items[i].start - items[i - 1].end));
+  }
+  if (gaps.length < 5) return base;
+  const sorted = gaps.slice().sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  return Math.min(0.8, Math.max(base, base + median * 2));
+}
 
-  const flush = () => {
-    if (current.length === 0) return;
-    drafts.push({
-      start: current[0].start,
-      end: current[current.length - 1].end,
-      lines: [current.map((word) => word.text).join(" ")],
-      words: current.map((word) => ({ text: word.text, start: word.start, end: word.end })),
-    });
-    current = [];
+function toWordDraft(chunk: TimedItem[]): CueDraft {
+  return {
+    start: chunk[0].start,
+    end: chunk[chunk.length - 1].end,
+    lines: [chunk.map((word) => word.text).join(" ")],
+    words: chunk.map((word) => ({ text: word.text, start: word.start, end: word.end })),
   };
+}
 
-  for (const word of items) {
-    if (current.length > 0) {
-      const prev = current[current.length - 1];
-      const candidate = `${current.map((item) => item.text).join(" ")} ${word.text}`;
-      const gap = word.start - prev.end;
-      const wouldLast = word.end - current[0].start;
+function chunkFits(chunk: TimedItem[], opts: Required<CueBuildOptions>): boolean {
+  if (chunk.length <= 1) return true;
+  const text = chunk.map((word) => word.text).join(" ");
+  const duration = chunk[chunk.length - 1].end - chunk[0].start;
+  return graphemeCount(text) <= opts.maxCharsPerLine && duration <= opts.maxCueDurationSec;
+}
 
-      if (
-        current.length >= opts.wordsPerLine ||
-        graphemeCount(candidate) > opts.maxCharsPerLine ||
-        gap > opts.pauseBreakSec ||
-        endsChunkPunctuation(prev.text) ||
-        wouldLast > opts.maxCueDurationSec
-      ) {
-        flush();
-      }
+/** Greedy fallback (the original behaviour) for phrases that cannot be balanced. */
+function greedyChunks(phrase: TimedItem[], opts: Required<CueBuildOptions>): TimedItem[][] {
+  const chunks: TimedItem[][] = [];
+  let current: TimedItem[] = [];
+  for (const word of phrase) {
+    if (current.length > 0 && (current.length >= opts.wordsPerLine || !chunkFits([...current, word], opts))) {
+      chunks.push(current);
+      current = [];
     }
-
-    // Oversized single tokens still become their own chunk.
-    if (graphemeCount(word.text) > opts.maxCharsPerLine && current.length === 0) {
-      drafts.push({
-        start: word.start,
-        end: word.end,
-        lines: [word.text],
-        words: [{ text: word.text, start: word.start, end: word.end }],
-      });
-      continue;
-    }
-
     current.push(word);
   }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
 
-  flush();
+/**
+ * Split one pause-delimited phrase into evenly sized chunks so a four-word
+ * phrase becomes 2+2 instead of 3+1 (no one-word orphans).
+ */
+function balancedChunks(phrase: TimedItem[], opts: Required<CueBuildOptions>): TimedItem[][] {
+  const n = phrase.length;
+  if (chunkFits(phrase, opts) && n <= opts.wordsPerLine) return [phrase];
+
+  const minPieces = Math.ceil(n / opts.wordsPerLine);
+  for (let k = minPieces; k <= Math.min(n, minPieces + 2); k += 1) {
+    const base = Math.floor(n / k);
+    const remainder = n % k;
+    const chunks: TimedItem[][] = [];
+    let index = 0;
+    for (let i = 0; i < k; i += 1) {
+      const size = base + (i < remainder ? 1 : 0);
+      chunks.push(phrase.slice(index, index + size));
+      index += size;
+    }
+    if (chunks.every((chunk) => chunk.length <= opts.wordsPerLine && chunkFits(chunk, opts))) {
+      return chunks;
+    }
+  }
+  return greedyChunks(phrase, opts);
+}
+
+function buildFromWords(items: TimedItem[], opts: Required<CueBuildOptions>): CueDraft[] {
+  const pauseBreakSec = opts.adaptivePause
+    ? adaptivePauseThreshold(items, opts.pauseBreakSec)
+    : opts.pauseBreakSec;
+
+  // 1) Group words into phrases at the speaker's natural pauses / punctuation.
+  const phrases: TimedItem[][] = [];
+  let phrase: TimedItem[] = [];
+  for (const word of items) {
+    if (phrase.length > 0) {
+      const prev = phrase[phrase.length - 1];
+      if (word.start - prev.end > pauseBreakSec || endsChunkPunctuation(prev.text)) {
+        phrases.push(phrase);
+        phrase = [];
+      }
+    }
+    phrase.push(word);
+  }
+  if (phrase.length > 0) phrases.push(phrase);
+
+  // 2) Split long phrases into balanced cues.
+  const drafts: CueDraft[] = [];
+  for (const p of phrases) {
+    for (const chunk of balancedChunks(p, opts)) drafts.push(toWordDraft(chunk));
+  }
   return drafts.filter((draft) => draft.lines.length > 0);
 }
 
@@ -316,11 +367,16 @@ function normalizeCueTimings(drafts: CueDraft[], opts: Required<CueBuildOptions>
 
     const gapToNext = next ? next.start - cue.end : Number.POSITIVE_INFINITY;
     if (next && gapToNext > 0 && gapToNext < opts.gapCloseSec) {
-      cue.end = next.start;
+      const lastWordEnd = cue.words?.length ? cue.words[cue.words.length - 1].end : undefined;
+      cue.end =
+        typeof lastWordEnd === "number" ? Math.min(next.start, Math.max(lastWordEnd, cue.start + 0.001)) : next.start;
     }
 
     if (cue.end - cue.start < opts.minCueDurationSec) {
-      const maxEnd = next ? next.start : cue.start + opts.minCueDurationSec;
+      const lastWordEnd = cue.words?.length ? cue.words[cue.words.length - 1].end : undefined;
+      const maxEndByNext = next ? next.start : cue.start + opts.minCueDurationSec;
+      const maxEnd =
+        typeof lastWordEnd === "number" ? Math.min(maxEndByNext, Math.max(lastWordEnd, cue.start + 0.001)) : maxEndByNext;
       cue.end = Math.min(cue.start + opts.minCueDurationSec, maxEnd);
     }
 

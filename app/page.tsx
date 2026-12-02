@@ -39,6 +39,7 @@ import {
   type CaptionSettings,
 } from "@/lib/timeline/types";
 import { orchestrateTranscription, type TranscriptionProgress } from "@/lib/transcribe";
+import type { TranscriptItem } from "@/lib/sarvam/types";
 import styles from "./page.module.css";
 
 const OUTPUT_STYLES: { value: TranscribeMode; label: string; note: string }[] = [
@@ -61,6 +62,65 @@ const LANGUAGES: { value: LanguageCode; label: string }[] = [
 const STORAGE_KEY = "captionstudios.session.v1";
 const LEGACY_KARAOKE_HIGHLIGHT = "#facc15";
 
+const MEDIA_DB = "captionstudios-media";
+const MEDIA_STORE = "selection";
+const MEDIA_KEY = "current";
+
+type StoredMedia = { name: string; type: string; blob: Blob; durationSec: number; kind: "video" | "audio" };
+
+function openMediaDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(MEDIA_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveMediaSelection(data: StoredMedia): Promise<void> {
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(MEDIA_STORE, "readwrite");
+      tx.objectStore(MEDIA_STORE).put(data, MEDIA_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch { /* ignore */ }
+}
+
+async function loadMediaSelection(): Promise<StoredMedia | null> {
+  try {
+    const db = await openMediaDb();
+    const result = await new Promise<StoredMedia | null>((resolve, reject) => {
+      const tx = db.transaction(MEDIA_STORE, "readonly");
+      const req = tx.objectStore(MEDIA_STORE).get(MEDIA_KEY);
+      req.onsuccess = () => resolve((req.result as StoredMedia) ?? null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return result;
+  } catch { return null; }
+}
+
+async function clearMediaSelection(): Promise<void> {
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(MEDIA_STORE, "readwrite");
+      tx.objectStore(MEDIA_STORE).delete(MEDIA_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch { /* ignore */ }
+}
+
+
 type PersistedState = {
   languageCode: LanguageCode;
   mode: TranscribeMode;
@@ -68,6 +128,7 @@ type PersistedState = {
   keyterms: string;
   addBom: boolean;
   captionSettings: CaptionSettings;
+  cues: Cue[];
 };
 
 type HistoryState = {
@@ -128,7 +189,25 @@ function readPersistedState(): PersistedState | null {
           typeof storedWordHighlight === "boolean"
             ? storedWordHighlight
             : DEFAULT_CAPTION_SETTINGS.wordHighlight,
+        captionStyle:
+          storedCaption?.captionStyle === "hormozi" ||
+          storedCaption?.captionStyle === "karaoke" ||
+          storedCaption?.captionStyle === "standard"
+            ? storedCaption.captionStyle
+            : DEFAULT_CAPTION_SETTINGS.captionStyle,
       },
+      cues: Array.isArray(parsed.cues)
+        ? parsed.cues
+            .filter((c): c is Cue => !!c && typeof c === "object")
+            .map((c: any, i) => ({
+              id: typeof c.id === "string" ? c.id : `cue-${i + 1}`,
+              start: Number.isFinite(c.start) ? Math.max(0, c.start) : 0,
+              end: Number.isFinite(c.end) ? Math.max(0, c.end) : 0,
+              text: typeof c.text === "string" ? c.text : "",
+              words: Array.isArray(c.words) ? c.words : undefined,
+            }))
+            .filter((c) => c.end > c.start || c.text.trim().length > 0)
+        : [],
     };
   } catch {
     // Storage may be unavailable or contain bad data - safe to ignore.
@@ -190,7 +269,11 @@ export default function Home() {
   const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(
     initialSession?.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
-  const [history, setHistory] = useState<HistoryState>({ past: [], present: [], future: [] });
+  const [history, setHistory] = useState<HistoryState>({
+    past: [],
+    present: initialSession?.cues ?? [],
+    future: [],
+  });
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -202,10 +285,11 @@ export default function Home() {
   const abortRef = useRef<AbortController | null>(null);
   const retryRef = useRef<((chunkIndex: number) => Promise<void>) | null>(null);
   const progressRef = useRef<TranscriptionProgress | null>(null);
+  const lastItemsRef = useRef<TranscriptItem[]>([]);
 
   const cues = history.present;
 
-  // Persist settings only. The timeline intentionally starts fresh on every page load.
+  // Persist settings and timeline so refresh keeps the current state.
   useEffect(() => {
     try {
       const state: PersistedState = {
@@ -215,12 +299,31 @@ export default function Home() {
         keyterms,
         addBom,
         captionSettings,
+        cues,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Private mode or quota - ignore.
     }
-  }, [languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings]);
+  }, [languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stored = await loadMediaSelection();
+      if (cancelled || !stored) return;
+      setSelection((current) => {
+        if (current) return current;
+        const file = new File([stored.blob], stored.name, { type: stored.type });
+        const url = URL.createObjectURL(file);
+        objectUrl.current = url;
+        return { file, url, durationSec: stored.durationSec, kind: stored.kind };
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const releaseObjectUrl = useCallback(() => {
     if (objectUrl.current) {
@@ -247,11 +350,14 @@ export default function Home() {
       setPhase("idle");
       setError(null);
       setActiveCueId(null);
+      setHistory({ past: [], present: [], future: [] });
+      lastItemsRef.current = [];
 
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       const url = URL.createObjectURL(file);
       objectUrl.current = url;
       setSelection({ file, url, durationSec, kind });
+      void saveMediaSelection({ name: file.name, type: file.type, blob: file, durationSec, kind });
     },
     [],
   );
@@ -266,6 +372,10 @@ export default function Home() {
     setProgress(null);
     setPhase("idle");
     setError(null);
+    setActiveCueId(null);
+    setHistory({ past: [], present: [], future: [] });
+    lastItemsRef.current = [];
+    void clearMediaSelection();
   }, [releaseObjectUrl]);
 
   const commitCues = useCallback((next: Cue[] | ((current: Cue[]) => Cue[])) => {
@@ -280,6 +390,9 @@ export default function Home() {
 
     setError(null);
     setCopied(false);
+    setActiveCueId(null);
+    setHistory({ past: [], present: [], future: [] });
+    lastItemsRef.current = [];
     const controller = new AbortController();
     abortRef.current = controller;
     setPhase("extracting");
@@ -301,6 +414,7 @@ export default function Home() {
         onProgress: (value) => {
           progressRef.current = value;
           setProgress(value);
+          lastItemsRef.current = value.items;
           const built = buildCues(value.items, mode === "translate" ? "segment" : "word", { wordsPerLine });
           setHistory((current) => ({ ...current, present: built }));
         },
@@ -309,6 +423,7 @@ export default function Home() {
       if (controller.signal.aborted) return;
 
       setPhase("building");
+      lastItemsRef.current = result.items;
       const built = buildCues(result.items, mode === "translate" ? "segment" : "word", { wordsPerLine });
       commitCues(built);
       retryRef.current = result.retryChunk;
@@ -429,6 +544,15 @@ export default function Home() {
     }
     return "Ready when you are";
   }, [phase, chunkStatuses, progress]);
+
+  useEffect(() => {
+    if (phase === "extracting" || phase === "transcribing" || phase === "building") return;
+    const items = lastItemsRef.current;
+    if (!items.length) return;
+    const built = buildCues(items, mode === "translate" ? "segment" : "word", { wordsPerLine });
+    setHistory({ past: [], present: built, future: [] });
+    setActiveCueId(null);
+  }, [wordsPerLine, mode, phase]);
 
   if (!isHydrated) return <HydrationShell />;
 
@@ -570,6 +694,29 @@ export default function Home() {
                     {CAPTION_FONT_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Caption style</span>
+                  <select
+                    value={captionSettings.captionStyle}
+                    onChange={(event) => {
+                      const captionStyle = event.target.value as "standard" | "karaoke" | "hormozi";
+                      setCaptionSettings((current) => ({
+                        ...current,
+                        captionStyle,
+                        ...(captionStyle === "hormozi"
+                          ? { wordHighlight: true, highlightColor: "#FFD500", position: "middle", fontSize: Math.max(current.fontSize, 36) }
+                          : captionStyle === "karaoke"
+                            ? { wordHighlight: true, highlightColor: "#FFFFFF" }
+                            : {}),
+                      }));
+                      if (captionStyle === "hormozi") setWordsPerLine(2);
+                    }}
+                  >
+                    <option value="standard">Standard</option>
+                    <option value="karaoke">Karaoke</option>
+                    <option value="hormozi">Hormozi</option>
                   </select>
                 </label>
                 <label className={styles.field}>

@@ -1,6 +1,7 @@
 export type CaptionPosition = "bottom" | "middle" | "top";
 
 export type CaptionFont = "noto" | "inter" | "jakarta" | "mono";
+export type CaptionStyle = "standard" | "karaoke" | "hormozi";
 
 export type CaptionSettings = {
   fontSize: number;
@@ -10,6 +11,8 @@ export type CaptionSettings = {
   highlightColor: string;
   /** Highlight the currently spoken word inside the active chunk. */
   wordHighlight: boolean;
+  /** Visual caption style preset. */
+  captionStyle: CaptionStyle;
 };
 
 export const CAPTION_POSITION_OPTIONS: { value: CaptionPosition; label: string }[] = [
@@ -42,6 +45,7 @@ export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
   font: "noto",
   highlightColor: "#FFFFFF",
   wordHighlight: true,
+  captionStyle: "standard",
 };
 
 export const CAPTION_FONT_MIN = 14;

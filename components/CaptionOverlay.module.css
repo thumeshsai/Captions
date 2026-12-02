@@ -57,10 +57,11 @@
   color: #fff;
   font-size: 1em;
   font-weight: 500;
+  /* Short, so the highlight lands with the word instead of fading in late. */
   transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    font-size 160ms ease;
+    background-color 50ms linear,
+    color 50ms linear,
+    transform 70ms ease-out;
 }
 
 .word[role="button"] {
@@ -73,9 +74,62 @@
 }
 
 .wordActive {
+  background: transparent;
+  color: var(--karaoke-highlight, #fff);
+  /* Pop with transform: it does not change the word's width, so the caption
+     no longer shifts sideways each time the highlight moves. */
+  transform: scale(1.06);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 2px 8px rgba(0, 0, 0, 0.7);
+}.hormozi .caption {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow: none;
+}
+
+.hormozi .word {
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow:
+    -2px -2px 0 #000,
+    2px -2px 0 #000,
+    -2px 2px 0 #000,
+    2px 2px 0 #000,
+    0 4px 12px rgba(0, 0, 0, 0.65);
+  font-weight: 800;
+}
+
+.hormozi .wordActive {
+  background: transparent;
+  color: var(--karaoke-highlight, #FFD500);
+  font-size: 1.08em;
+  text-shadow:
+    -2px -2px 0 #000,
+    2px -2px 0 #000,
+    -2px 2px 0 #000,
+    2px 2px 0 #000,
+    0 4px 14px rgba(0, 0, 0, 0.7);
+  transform-origin: center bottom;
+}
+
+.captionHormozi {
+  animation: hormoziPop 120ms ease-out;
+}
+
+@keyframes hormoziPop {
+  0% { transform: scale(0.8); opacity: 0.85; }
+  60% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.hormozi.middle { top: 56%; transform: translateY(-50%); }
+.karaoke .wordActive {
   background: var(--karaoke-highlight, #fff);
   color: #0b0b12;
-  font-size: 1.06em;
-  font-weight: 700;
   text-shadow: none;
 }

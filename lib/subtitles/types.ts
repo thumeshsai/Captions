@@ -28,6 +28,8 @@ export type CueBuildOptions = {
   maxLines?: number;
   /** Pause gap (seconds) that forces a break. */
   pauseBreakSec?: number;
+  /** Scale the pause threshold to the speaker's pace (default true). */
+  adaptivePause?: boolean;
   /** Minimum cue duration in seconds. */
   minCueDurationSec?: number;
   /** Maximum cue duration in seconds. */

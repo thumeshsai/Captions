@@ -17,7 +17,7 @@ describe("buildCues (word level)", () => {
     expect(cues[1].text).toContain("world");
   });
 
-  it("limits chunks to max 3 words", () => {
+  it("limits chunks to max 3 words and balances the split (no one-word orphan)", () => {
     const cues = buildCues(
       [
         word("one", 0, 0.1),
@@ -27,8 +27,39 @@ describe("buildCues (word level)", () => {
       ],
       "word",
     );
-    expect(cues[0].text).toBe("one two three");
-    expect(cues[1].text).toBe("four");
+    expect(cues[0].text).toBe("one two");
+    expect(cues[1].text).toBe("three four");
+  });
+
+  it("keeps a slow speaker's words together and breaks only at their real pauses", () => {
+    // ~0.35s gap between every word, ~1.1s pause between phrases.
+    const slow: TranscriptItem[] = [];
+    let t = 0.5;
+    for (const phrase of ["the first thing", "you need", "to see"]) {
+      for (const w of phrase.split(" ")) {
+        slow.push(word(w, t, t + 0.3));
+        t += 0.65;
+      }
+      t += 0.75;
+    }
+    const cues = buildCues(slow, "word");
+    expect(cues.map((cue) => cue.text)).toEqual(["the first thing", "you need", "to see"]);
+    // Without adaptation the fixed 0.15s threshold would make one cue per word.
+    const fixed = buildCues(slow, "word", { adaptivePause: false });
+    expect(fixed).toHaveLength(7);
+  });
+
+  it("keeps the fixed pause threshold for fast speech", () => {
+    const fast: TranscriptItem[] = [];
+    let t = 0;
+    for (const w of ["a", "b", "c", "d", "e", "f"]) {
+      fast.push(word(w, t, t + 0.2));
+      t += 0.22;
+    }
+    fast.push(word("g", t + 0.5, t + 0.7));
+    const cues = buildCues(fast, "word");
+    expect(cues[cues.length - 1].text).toBe("g");
+    expect(cues[cues.length - 1].start).toBeCloseTo(t + 0.5, 3);
   });
 
   it("breaks when adding a word exceeds max chars", () => {
@@ -44,22 +75,23 @@ describe("buildCues (word level)", () => {
     expect(cues[0].text).toBe("abcdefghijkl");
   });
 
-  it("closes gaps under 0.10s to avoid flicker", () => {
+  it("keeps word-level cue end aligned to word timestamp when gap is small", () => {
     const cues = buildCues(
       [word("one", 0, 0.5), word("two", 0.56, 0.9)],
       "word",
       { wordsPerLine: 1 },
     );
-    expect(cues[0].end).toBeCloseTo(cues[1].start, 3);
+    expect(cues[0].end).toBeCloseTo(0.5, 3);
+    expect(cues[1].start).toBeCloseTo(0.56, 3);
   });
 
-  it("enforces minimum duration without overlapping next chunk", () => {
+  it("does not extend word cue past word end when enforcing minimum duration", () => {
     const cues = buildCues(
       [word("one", 0, 0.05), word("two", 0.2, 0.5)],
       "word",
       { wordsPerLine: 1, minCueDurationSec: 0.3, gapCloseSec: 0 },
     );
-    expect(cues[0].end - cues[0].start).toBeGreaterThanOrEqual(0.19);
+    expect(cues[0].end).toBeCloseTo(0.05, 3);
     expect(cues[0].end).toBeLessThanOrEqual(cues[1].start);
   });
 });

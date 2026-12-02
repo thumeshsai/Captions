@@ -40,6 +40,16 @@ export function distributeWordTimings(text: string, start: number, end: number):
   });
 }
 
+/**
+ * Longest time a word of this length can plausibly take to say. Speech
+ * recognizers often stretch a word's end across the pause that follows it,
+ * which keeps the highlight stuck on that word while the speaker is silent.
+ * Used only to decide what to highlight; stored/exported timings are untouched.
+ */
+export function maxPlausibleWordSec(text: string): number {
+  return Math.max(0.5, 0.25 + 0.09 * graphemeCount(text));
+}
+
 /** Sanitize service timings without shifting them to match cue boundaries. */
 function normalizeProvidedWord(word: CueWord): CueWord {
   const start = Number.isFinite(word.start) ? Math.max(0, Math.min(MAX_TIME_SEC, word.start)) : 0;
@@ -81,6 +91,35 @@ export function findActiveWordIndex(words: CueWord[], timeSec: number): number |
     if (timeSec >= word.start && timeSec < word.end) return i;
   }
   return null;
+}
+
+/** How long the last spoken word stays highlighted once the speaker stops. */
+export const HIGHLIGHT_HOLD_SEC = 0.2;
+
+/**
+ * Which word to highlight. While a word is spoken it is the active one. In the
+ * short gap after it, it stays lit (so the highlight doesn't blink between
+ * words). Once the pause outlasts the hold time the highlight turns off, and
+ * it never jumps ahead to a word that has not started yet.
+ */
+export function findHighlightIndex(
+  words: CueWord[],
+  timeSec: number,
+  holdSec = HIGHLIGHT_HOLD_SEC,
+): number | null {
+  if (!Number.isFinite(timeSec)) return null;
+
+  const spokenEnd = (word: CueWord) => Math.min(word.end, word.start + maxPlausibleWordSec(word.text));
+
+  let lastSpoken: number | null = null;
+  for (let i = 0; i < words.length; i += 1) {
+    if (words[i].start <= timeSec) lastSpoken = i;
+    else break;
+  }
+  if (lastSpoken === null) return null;
+
+  const end = spokenEnd(words[lastSpoken]);
+  return timeSec < end + holdSec ? lastSpoken : null;
 }
 
 /** True when one of the cue's words is being spoken at this time. */

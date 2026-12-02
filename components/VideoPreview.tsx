@@ -18,7 +18,9 @@ type VideoPreviewProps = {
 };
 
 type VideoFrameElement = HTMLVideoElement & {
-  requestVideoFrameCallback?: (callback: (now: number, metadata: unknown) => void) => number;
+  requestVideoFrameCallback?: (
+    callback: (now: number, metadata: { mediaTime?: number }) => void,
+  ) => number;
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
@@ -45,25 +47,47 @@ export function VideoPreview({
     element.addEventListener("seeked", syncTime);
 
     let frameHandle: number | null = null;
+    let rafHandle: number | null = null;
     let cancelled = false;
     const video = element as VideoFrameElement;
+    const hasFrameCallback = typeof video.requestVideoFrameCallback === "function";
 
+    // Video: mediaTime is the timestamp of the frame actually on screen, which
+    // is more exact than currentTime (it can be a frame ahead of what you see).
     const subscribeFrames = () => {
-      if (cancelled || typeof video.requestVideoFrameCallback !== "function") return;
-      frameHandle = video.requestVideoFrameCallback(() => {
-        syncTime();
+      if (cancelled || !hasFrameCallback) return;
+      frameHandle = video.requestVideoFrameCallback!((_now, metadata) => {
+        setTimeSec(typeof metadata?.mediaTime === "number" ? metadata.mediaTime : element.currentTime);
         subscribeFrames();
       });
     };
     subscribeFrames();
 
+    // Audio (and video without frame callbacks): timeupdate only fires about
+    // 4 times a second, so poll every animation frame while playing.
+    const tick = () => {
+      if (cancelled) return;
+      setTimeSec(element.currentTime);
+      rafHandle = element.paused || element.ended ? null : requestAnimationFrame(tick);
+    };
+    const startPolling = () => {
+      if (hasFrameCallback || rafHandle !== null) return;
+      rafHandle = requestAnimationFrame(tick);
+    };
+    element.addEventListener("play", startPolling);
+    element.addEventListener("playing", startPolling);
+    if (!element.paused) startPolling();
+
     return () => {
       cancelled = true;
       element.removeEventListener("timeupdate", syncTime);
       element.removeEventListener("seeked", syncTime);
+      element.removeEventListener("play", startPolling);
+      element.removeEventListener("playing", startPolling);
       if (frameHandle !== null && typeof video.cancelVideoFrameCallback === "function") {
         video.cancelVideoFrameCallback(frameHandle);
       }
+      if (rafHandle !== null) cancelAnimationFrame(rafHandle);
     };
   }, [ref, selection.url, isVideo]);
 

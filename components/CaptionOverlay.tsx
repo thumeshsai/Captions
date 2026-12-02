@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type CSSProperties } from "react";
-import { alignCueWords, findActiveWordIndex } from "@/lib/subtitles/karaoke";
+import { alignCueWords, findHighlightIndex } from "@/lib/subtitles/karaoke";
 import type { Cue } from "@/lib/subtitles/types";
 import { findActiveCue } from "@/lib/timeline/edit";
 import { CAPTION_FONT_STACK, type CaptionSettings } from "@/lib/timeline/types";
@@ -19,28 +19,30 @@ const isSpaceToken = (token: string) => /^\s+$/.test(token);
 export function CaptionOverlay({ cues, timeSec, settings, onSeek }: CaptionOverlayProps) {
   const active = findActiveCue(cues, timeSec);
   const words = useMemo(() => (active ? alignCueWords(active) : []), [active]);
-  const activeIndex = active && settings.wordHighlight ? findActiveWordIndex(words, timeSec) : null;
+  const activeIndex = active && settings.wordHighlight ? findHighlightIndex(words, timeSec) : null;
 
   const tokens = useMemo(() => {
     if (!active) return [] as string[];
     return active.text.split(/(\s+)/).filter(Boolean);
   }, [active]);
 
+  const isHormozi = settings.captionStyle === "hormozi";
+  const isKaraoke = settings.captionStyle === "karaoke";
   const style = {
-    "--karaoke-highlight": settings.highlightColor,
+    "--karaoke-highlight": isHormozi ? "#FFD500" : settings.highlightColor,
     fontFamily: CAPTION_FONT_STACK[settings.font],
     fontSize: `${settings.fontSize}px`,
   } as CSSProperties;
 
   return (
     <div
-      className={`${styles.overlay} ${styles[settings.position]}`}
+      className={`${styles.overlay} ${styles[settings.position]} ${isHormozi ? styles.hormozi : ""} ${isKaraoke ? styles.karaoke : ""}`}
       style={style}
       aria-live="polite"
       aria-atomic="true"
     >
       {active ? (
-        <span className={styles.caption} key={active.id}>
+        <span className={`${styles.caption} ${isHormozi ? styles.captionHormozi : ""}`} key={active.id}>
           {tokens.map((token, tokenIndex) => {
             if (isSpaceToken(token)) {
               return (
