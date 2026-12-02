@@ -32,8 +32,8 @@
   padding: 5px 11px;
   border: 0;
   border-radius: 9px;
-  background: transparent;
-  color: #fff;
+  background: var(--caption-bg, transparent);
+  color: var(--caption-text, #fff);
   white-space: pre-wrap;
   word-break: break-word;
   backdrop-filter: none;
@@ -54,14 +54,14 @@
   margin: 0 0.01em;
   border-radius: 0.32em;
   background: transparent;
-  color: #fff;
+  color: inherit;
   font-size: 1em;
-  font-weight: 500;
-  /* Short, so the highlight lands with the word instead of fading in late. */
+  font-weight: inherit;
   transition:
     background-color 50ms linear,
     color 50ms linear,
-    transform 70ms ease-out;
+    transform 70ms ease-out,
+    text-shadow 80ms ease-out;
 }
 
 .word[role="button"] {
@@ -118,18 +118,157 @@
   transform-origin: center bottom;
 }
 
-.captionHormozi {
-  animation: hormoziPop 120ms ease-out;
+.captionPop {
+  animation: captionPop 120ms ease-out;
 }
 
-@keyframes hormoziPop {
+@keyframes captionPop {
   0% { transform: scale(0.8); opacity: 0.85; }
   60% { transform: scale(1.04); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
-.hormozi.middle { top: 56%; transform: translateY(-50%); }
+.hormozi.middle, .mrbeast.middle { top: 56%; transform: translateY(-50%); }
 .karaoke .wordActive {
   background: var(--karaoke-highlight, #fff);
   color: #0b0b12;
   text-shadow: none;
 }
+
+/* MrBeast - chunky uppercase, thick outline, active word gets box */
+.mrbeast .caption {
+  padding: 0;
+  background: transparent;
+  text-transform: uppercase;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  text-shadow: none;
+}
+.mrbeast .word {
+  color: #fff;
+  font-weight: 900;
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    0 4px 10px rgba(0,0,0,0.6);
+}
+.mrbeast .wordActive {
+  background: var(--karaoke-highlight, #00FF4C);
+  color: #000;
+  padding: 0.02em 0.12em;
+  border-radius: 0.12em;
+  text-shadow: none;
+  transform: scale(1.04);
+}
+
+/* Neon - glow on active word */
+.neon .caption {
+  background: transparent;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+}
+.neon .wordActive {
+  color: var(--karaoke-highlight, #22D3EE);
+  background: transparent;
+  text-shadow:
+    0 0 8px var(--karaoke-highlight, #22D3EE),
+    0 0 20px rgba(34,211,238,0.55),
+    0 2px 8px rgba(0,0,0,0.8);
+  transform: scale(1.05);
+}
+
+/* Boxed - high contrast background behind caption */
+.boxed .caption {
+  background: var(--caption-bg, rgba(0, 0, 0, 0.72));
+  padding: 8px 14px;
+  border-radius: 10px;
+  backdrop-filter: blur(2px);
+}
+.boxed .wordActive {
+  color: var(--caption-active-text, var(--karaoke-highlight, #FACC15));
+  background: transparent;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+
+/* Outline */
+.outline .word {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--caption-stroke, #000);
+  text-stroke: 1.5px var(--caption-stroke, #000);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.outline .wordActive {
+  color: var(--karaoke-highlight, #fff);
+  -webkit-text-stroke: 1.5px var(--caption-stroke, #000);
+  text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+  transform: scale(1.04);
+}
+
+/* Underline */
+.underline .wordActive {
+  color: var(--karaoke-highlight, #FACC15);
+  background: transparent;
+  box-shadow: inset 0 -0.18em 0 var(--karaoke-highlight, #FACC15);
+  border-radius: 0;
+}
+
+/* Pill */
+.pill .caption { background: transparent; }
+.pill .wordActive {
+  background: var(--karaoke-highlight, #FACC15);
+  color: var(--caption-active-text, #111);
+  padding: 0.02em 0.22em;
+  border-radius: 999px;
+  text-shadow: none;
+}
+
+/* Glow (softer than neon) */
+.glow .wordActive {
+  color: var(--karaoke-highlight, #A78BFA);
+  text-shadow:
+    0 0 10px var(--karaoke-highlight, #A78BFA),
+    0 0 24px rgba(167,139,250,0.35),
+    0 2px 8px rgba(0,0,0,0.8);
+  transform: scale(1.04);
+}
+
+/* Gradient */
+.gradient .word {
+  background: linear-gradient(180deg, var(--caption-text, #FDBA74), var(--karaoke-highlight, #FB7185));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+.gradient .wordActive {
+  filter: brightness(1.15);
+  transform: scale(1.05);
+  text-shadow: none;
+}
+
+/* Animations */
+.anim_pop_in .caption { animation: animPopIn 180ms cubic-bezier(.2,.8,.2,1); }
+@keyframes animPopIn { 0%{transform:scale(.7);opacity:0} 70%{transform:scale(1.05);opacity:1} 100%{transform:scale(1);opacity:1} }
+.anim_bounce .caption { animation: animBounce 320ms cubic-bezier(.2,.8,.2,1); }
+@keyframes animBounce { 0%{transform:translateY(18px) scale(.96);opacity:0} 60%{transform:translateY(-4px) scale(1.02);opacity:1} 100%{transform:translateY(0) scale(1);opacity:1} }
+.anim_slide_up .caption { animation: animSlideUp 220ms ease-out; }
+@keyframes animSlideUp { from{transform:translateY(16px);opacity:0} to{transform:translateY(0);opacity:1} }
+.anim_slide_down .caption { animation: animSlideDown 220ms ease-out; }
+@keyframes animSlideDown { from{transform:translateY(-16px);opacity:0} to{transform:translateY(0);opacity:1} }
+.anim_fade .caption { animation: animFade 220ms ease-out; }
+@keyframes animFade { from{opacity:0} to{opacity:1} }
+.anim_elastic .caption { animation: animElastic 420ms cubic-bezier(.2,1.2,.3,1); }
+@keyframes animElastic { 0%{transform:scale(.75);opacity:0} 60%{transform:scale(1.08);opacity:1} 100%{transform:scale(1);opacity:1} }
+.anim_blur_in .caption { animation: animBlurIn 260ms ease-out; }
+@keyframes animBlurIn { from{filter:blur(8px);opacity:0;transform:scale(.98)} to{filter:blur(0);opacity:1;transform:scale(1)} }
+.anim_scale_in .caption { animation: animScaleIn 180ms ease-out; }
+@keyframes animScaleIn { from{transform:scale(.85);opacity:0} to{transform:scale(1);opacity:1} }
+.anim_glitch .caption { animation: animGlitch 220ms steps(2,end); }
+@keyframes animGlitch { 0%{transform:translate(0,0);text-shadow:2px 0 #ff004c,-2px 0 #00e5ff} 25%{transform:translate(-2px,1px)} 50%{transform:translate(2px,-1px);text-shadow:-2px 0 #ff004c,2px 0 #00e5ff} 75%{transform:translate(-1px,0)} 100%{transform:translate(0,0);text-shadow:none} }
+.anim_neon_glow .wordActive { text-shadow:0 0 8px var(--karaoke-highlight,#22D3EE),0 0 20px var(--karaoke-highlight,#22D3EE),0 2px 8px rgba(0,0,0,.8); }
+.anim_karaoke_sweep .wordActive { background: var(--karaoke-highlight,#fff); color:#111; text-shadow:none; border-radius:.2em; padding:0 .08em; }
+.anim_word_highlight .wordActive { color: var(--karaoke-highlight,#FACC15); }
+.anim_highlight_box .wordActive { background: var(--karaoke-highlight,#FACC15); color: var(--caption-active-text,#111); padding:0 .12em; border-radius:.15em; text-shadow:none; }
+.anim_typewriter .caption { animation: animFade 120ms ease-out; }
+.anim_static .caption { animation: none !important; }
+.anim_none .caption { animation: none; }
+.anim_text_3d .word, .anim_text_3d .caption { text-shadow: 0 1px 0 #999, 0 2px 0 #888, 0 3px 0 #777, 0 4px 8px rgba(0,0,0,.5); }
+.anim_text_3d .wordActive { color: var(--karaoke-highlight,#FFD500); transform: translateY(-1px) scale(1.03); }

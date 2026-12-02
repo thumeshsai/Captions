@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { UserButton } from "@clerk/nextjs";
 import {
   AlertCircle,
   Captions,
@@ -29,11 +30,16 @@ import { copyTranscript, downloadCueFile, downloadVideoWithCaptions } from "@/li
 import type { Cue, WordsPerLine } from "@/lib/subtitles/types";
 import { mergeCueWithNext, moveCue, nudgeCue, splitCue } from "@/lib/timeline/edit";
 import {
+  CAPTION_ANIMATION_OPTIONS,
   CAPTION_FONT_MIN,
   CAPTION_FONT_OPTIONS,
   CAPTION_FONT_MAX,
   CAPTION_POSITION_OPTIONS,
+  CAPTION_STYLE_OPTIONS,
+  CAPTION_STYLE_PRESETS,
   DEFAULT_CAPTION_SETTINGS,
+  getCaptionStylePreset,
+  type CaptionAnimation,
   type CaptionFont,
   type CaptionPosition,
   type CaptionSettings,
@@ -156,6 +162,7 @@ function readPersistedState(): PersistedState | null {
     const storedFontSize = storedCaption?.fontSize;
     const storedHighlightColor = storedCaption?.highlightColor;
     const storedWordHighlight = storedCaption?.wordHighlight;
+    const storedAnimation = storedCaption?.animation;
     const normalizedHighlight = normalizeHexColor(storedHighlightColor, DEFAULT_CAPTION_SETTINGS.highlightColor);
 
     return {
@@ -190,11 +197,15 @@ function readPersistedState(): PersistedState | null {
             ? storedWordHighlight
             : DEFAULT_CAPTION_SETTINGS.wordHighlight,
         captionStyle:
-          storedCaption?.captionStyle === "hormozi" ||
-          storedCaption?.captionStyle === "karaoke" ||
-          storedCaption?.captionStyle === "standard"
-            ? storedCaption.captionStyle
+          typeof storedCaption?.captionStyle === "string" &&
+          CAPTION_STYLE_PRESETS.some((o) => o.id === storedCaption.captionStyle)
+            ? (storedCaption.captionStyle as CaptionSettings["captionStyle"])
             : DEFAULT_CAPTION_SETTINGS.captionStyle,
+        animation:
+          typeof storedAnimation === "string" &&
+          CAPTION_ANIMATION_OPTIONS.some((o) => o.value === storedAnimation)
+            ? (storedAnimation as CaptionAnimation)
+            : DEFAULT_CAPTION_SETTINGS.animation,
       },
       cues: Array.isArray(parsed.cues)
         ? parsed.cues
@@ -538,6 +549,8 @@ export default function Home() {
       await downloadVideoWithCaptions(media, cues, selection.file.name, {
         fontSize: captionSettings.fontSize,
         position: captionSettings.position,
+        captionStyle: captionSettings.captionStyle,
+        highlightColor: captionSettings.highlightColor,
         onProgress: (p) => setExportProgress(Math.round(p)),
       });
     } catch (cause) {
@@ -594,6 +607,7 @@ export default function Home() {
         <div className={styles.topMeta}>
           <LockKeyhole size={14} aria-hidden="true" />
           Local-first audio extraction
+          <UserButton />
         </div>
       </header>
 
@@ -722,22 +736,41 @@ export default function Home() {
                   <select
                     value={captionSettings.captionStyle}
                     onChange={(event) => {
-                      const captionStyle = event.target.value as "standard" | "karaoke" | "hormozi";
+                      const captionStyle = event.target.value as CaptionSettings["captionStyle"];
+                      const preset = getCaptionStylePreset(captionStyle);
                       setCaptionSettings((current) => ({
                         ...current,
                         captionStyle,
-                        ...(captionStyle === "hormozi"
-                          ? { wordHighlight: true, highlightColor: "#FFD500", position: "middle", fontSize: Math.max(current.fontSize, 36) }
-                          : captionStyle === "karaoke"
-                            ? { wordHighlight: true, highlightColor: "#FFFFFF" }
-                            : {}),
+                        wordHighlight: true,
+                        highlightColor: preset.highlightColor,
+                        ...(preset.position ? { position: preset.position } : {}),
+                        ...(preset.font ? { font: preset.font } : {}),
+                        ...(preset.fontSize ? { fontSize: Math.max(current.fontSize, preset.fontSize) } : {}),
+                        ...(preset.animation ? { animation: preset.animation } : {}),
                       }));
-                      if (captionStyle === "hormozi") setWordsPerLine(2);
+                      if (preset.mode === "hormozi" || preset.mode === "mrbeast") setWordsPerLine(2);
                     }}
                   >
-                    <option value="standard">Standard</option>
-                    <option value="karaoke">Karaoke</option>
-                    <option value="hormozi">Hormozi</option>
+                    {Array.from(new Set(CAPTION_STYLE_OPTIONS.map((o) => o.group))).map((group) => (
+                      <optgroup key={group} label={group}>
+                        {CAPTION_STYLE_OPTIONS.filter((o) => o.group === group).map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Animation</span>
+                  <select
+                    value={captionSettings.animation}
+                    onChange={(event) =>
+                      setCaptionSettings((current) => ({ ...current, animation: event.target.value as CaptionAnimation }))
+                    }
+                  >
+                    {CAPTION_ANIMATION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
                   </select>
                 </label>
                 <label className={styles.field}>

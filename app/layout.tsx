@@ -1,13 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
 import {
+  Bebas_Neue,
   Inter,
   JetBrains_Mono,
+  Montserrat,
   Noto_Sans_Devanagari,
   Noto_Sans_Kannada,
   Noto_Sans_Malayalam,
   Noto_Sans_Tamil,
   Noto_Sans_Telugu,
   Plus_Jakarta_Sans,
+  Poppins,
 } from "next/font/google";
 import "./globals.css";
 
@@ -29,6 +33,27 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: "variable",
   variable: "--font-jetbrains",
+  display: "swap",
+});
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: "variable",
+  variable: "--font-montserrat",
+  display: "swap",
+});
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+
+const bebasNeue = Bebas_Neue({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-bebas",
   display: "swap",
 });
 
@@ -68,7 +93,7 @@ const notoMalayalam = Noto_Sans_Malayalam({
 });
 
 export const metadata: Metadata = {
-  title: "SubtitleStudio — Fast subtitles for Indian-language reels",
+  title: "Captions",
   description:
     "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT and VTT.",
 };
@@ -80,20 +105,25 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={[
-        plusJakarta.variable,
-        inter.variable,
-        jetbrainsMono.variable,
-        notoTelugu.variable,
-        notoDevanagari.variable,
-        notoTamil.variable,
-        notoKannada.variable,
-        notoMalayalam.variable,
-      ].join(" ")}
-    >
-      <body>{children}</body>
-    </html>
+    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
+      <html
+        lang="en"
+        className={[
+          plusJakarta.variable,
+          inter.variable,
+          jetbrainsMono.variable,
+          montserrat.variable,
+          poppins.variable,
+          bebasNeue.variable,
+          notoTelugu.variable,
+          notoDevanagari.variable,
+          notoTamil.variable,
+          notoKannada.variable,
+          notoMalayalam.variable,
+        ].join(" ")}
+      >
+        <body>{children}</body>
+      </html>
+    </ClerkProvider>
   );
 }

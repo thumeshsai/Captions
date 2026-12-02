@@ -1,4 +1,5 @@
 import type { Cue } from "./types";
+import { getCaptionStylePreset } from "@/lib/timeline/types";
 
 function hoursPart(totalSeconds: number): number {
   return Math.floor(totalSeconds / 3600);
@@ -138,7 +139,13 @@ export async function downloadVideoWithCaptions(
   media: HTMLVideoElement,
   cues: Cue[],
   fileName: string,
-  options?: { fontSize?: number; position?: "top" | "middle" | "bottom"; onProgress?: (percent: number) => void },
+  options?: {
+    fontSize?: number;
+    position?: "top" | "middle" | "bottom";
+    captionStyle?: string;
+    highlightColor?: string;
+    onProgress?: (percent: number) => void;
+  },
 ): Promise<void> {
   if (typeof document === "undefined") return;
   if (typeof MediaRecorder === "undefined") throw new Error("Video export is not supported in this browser.");
@@ -172,8 +179,10 @@ export async function downloadVideoWithCaptions(
   const wasPaused = media.paused;
   const prevTime = media.currentTime;
   const prevMuted = media.muted;
+  const preset = getCaptionStylePreset(options?.captionStyle ?? "standard");
   const fontSize = options?.fontSize ?? 42;
   const position = options?.position ?? "bottom";
+  const highlight = options?.highlightColor ?? preset.highlightColor;
   const activeCueText = (t: number) => cues.find((c) => t >= c.start && t < c.end)?.text?.trim() ?? "";
 
   const drawFrame = () => {
@@ -182,8 +191,11 @@ export async function downloadVideoWithCaptions(
     try { ctx.drawImage(media, 0, 0, width, height); } catch {}
     const text = activeCueText(media.currentTime);
     if (text) {
-      const lines = text.split(/\r?\n/).filter(Boolean);
-      ctx.font = `600 ${fontSize}px sans-serif`;
+      const rawLines = text.split(/\r?\n/).filter(Boolean);
+      const upper = !!preset.uppercase || preset.mode === "hormozi" || preset.mode === "mrbeast";
+      const lines = upper ? rawLines.map((l) => l.toUpperCase()) : rawLines;
+      const weight = preset.weight ?? (preset.mode === "hormozi" || preset.mode === "mrbeast" ? 800 : 600);
+      ctx.font = `${weight} ${fontSize}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const lineHeight = fontSize * 1.35;
@@ -191,12 +203,38 @@ export async function downloadVideoWithCaptions(
       let y = height - totalH / 2 - height * 0.08;
       if (position === "top") y = height * 0.1 + totalH / 2;
       if (position === "middle") y = height / 2;
+
+      if (preset.mode === "boxed" || preset.captionBg) {
+        const padX = fontSize * 0.6;
+        const padY = fontSize * 0.35;
+        const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width), 0);
+        ctx.fillStyle = preset.captionBg || "rgba(0,0,0,0.72)";
+        ctx.fillRect(width / 2 - maxW / 2 - padX, y - totalH / 2 - padY, maxW + padX * 2, totalH + padY * 2);
+      }
+
       for (const line of lines) {
-        ctx.lineWidth = Math.max(4, fontSize * 0.12);
-        ctx.strokeStyle = "rgba(0,0,0,0.85)";
-        ctx.strokeText(line, width / 2, y);
-        ctx.fillStyle = "#fff";
+        ctx.save();
+        ctx.lineJoin = "round";
+        ctx.miterLimit = 2;
+        if (preset.mode === "neon" || preset.mode === "glow" || preset.mode === "gradient") {
+          ctx.shadowColor = highlight;
+          ctx.shadowBlur = fontSize * (preset.mode === "neon" ? 0.45 : 0.28);
+        }
+        const strokeW = preset.mode === "hormozi" || preset.mode === "mrbeast" ? 0.16 : 0.12;
+        ctx.lineWidth = Math.max(4, fontSize * strokeW);
+        ctx.strokeStyle = preset.strokeColor || "rgba(0,0,0,0.9)";
+        if (preset.mode !== "gradient") ctx.strokeText(line, width / 2, y);
+        ctx.fillStyle = preset.mode === "neon" || preset.mode === "glow"
+          ? highlight
+          : (preset.textColor || "#FFFFFF");
+        if (preset.mode === "gradient") {
+          const g = ctx.createLinearGradient(0, y - fontSize / 2, 0, y + fontSize / 2);
+          g.addColorStop(0, preset.textColor || "#FDBA74");
+          g.addColorStop(1, highlight);
+          ctx.fillStyle = g;
+        }
         ctx.fillText(line, width / 2, y);
+        ctx.restore();
         y += lineHeight;
       }
     }
