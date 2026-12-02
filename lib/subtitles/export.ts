@@ -121,16 +121,27 @@ export async function copyTranscript(cues: Cue[]): Promise<void> {
   if (!text || typeof navigator === "undefined" || !navigator.clipboard) return;
   await navigator.clipboard.writeText(text);
 }
+function pickSupportedRecorderMime(): string {
+  const candidates = [
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+    "video/mp4",
+  ];
+  for (const mime of candidates) {
+    if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime)) return mime;
+  }
+  return "";
+}
+
 export async function downloadVideoWithCaptions(
   media: HTMLVideoElement,
   cues: Cue[],
   fileName: string,
-  options?: { fontSize?: number; position?: "top" | "middle" | "bottom" },
+  options?: { fontSize?: number; position?: "top" | "middle" | "bottom"; onProgress?: (percent: number) => void },
 ): Promise<void> {
   if (typeof document === "undefined") return;
-  if (typeof MediaRecorder === "undefined") {
-    throw new Error("Video export is not supported in this browser.");
-  }
+  if (typeof MediaRecorder === "undefined") throw new Error("Video export is not supported in this browser.");
 
   const width = media.videoWidth || 1280;
   const height = media.videoHeight || 720;
@@ -140,17 +151,22 @@ export async function downloadVideoWithCaptions(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not create canvas for video export.");
 
-  const stream = canvas.captureStream(30);
+  const videoStream = canvas.captureStream(30);
   const mediaWithCapture = media as unknown as HTMLMediaElement & { captureStream?: () => MediaStream };
   const audioStream = typeof mediaWithCapture.captureStream === "function" ? mediaWithCapture.captureStream() : null;
-  audioStream?.getAudioTracks().forEach((track) => stream.addTrack(track));
+  const combinedStream = new MediaStream([
+    ...videoStream.getVideoTracks(),
+    ...(audioStream ? audioStream.getAudioTracks() : []),
+  ]);
 
-  const mimeCandidates = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
-  const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data.size > 0) chunks.push(e.data);
+  const mimeType = pickSupportedRecorderMime();
+  const chunks: Blob[] = [];
+  const recorder = mimeType
+    ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 6_000_000 })
+    : new MediaRecorder(combinedStream);
+
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) chunks.push(event.data);
   };
 
   const wasPaused = media.paused;
@@ -158,17 +174,12 @@ export async function downloadVideoWithCaptions(
   const prevMuted = media.muted;
   const fontSize = options?.fontSize ?? 42;
   const position = options?.position ?? "bottom";
-
   const activeCueText = (t: number) => cues.find((c) => t >= c.start && t < c.end)?.text?.trim() ?? "";
 
   const drawFrame = () => {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, width, height);
-    try {
-      ctx.drawImage(media, 0, 0, width, height);
-    } catch {
-      // ignore draw failures
-    }
+    try { ctx.drawImage(media, 0, 0, width, height); } catch {}
     const text = activeCueText(media.currentTime);
     if (text) {
       const lines = text.split(/\r?\n/).filter(Boolean);
@@ -194,13 +205,7 @@ export async function downloadVideoWithCaptions(
   const waitFor = (event: keyof HTMLMediaElementEventMap, timeoutMs = 5000) =>
     new Promise<void>((resolve) => {
       let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        media.removeEventListener(event, onEvent);
-        window.clearTimeout(timer);
-        resolve();
-      };
+      const finish = () => { if (done) return; done = true; media.removeEventListener(event, onEvent); window.clearTimeout(timer); resolve(); };
       const onEvent = () => finish();
       const timer = window.setTimeout(finish, timeoutMs);
       media.addEventListener(event, onEvent, { once: true });
@@ -209,82 +214,49 @@ export async function downloadVideoWithCaptions(
   const restore = () => {
     media.pause();
     media.muted = prevMuted;
-    try {
-      media.currentTime = prevTime;
-    } catch {
-      // ignore
-    }
+    try { media.currentTime = prevTime; } catch {}
   };
 
   try {
     media.pause();
     media.muted = false;
-    if (Math.abs(media.currentTime) > 0.01) {
-      media.currentTime = 0;
-      await waitFor("seeked");
-    }
+    if (Math.abs(media.currentTime) > 0.01) { media.currentTime = 0; await waitFor("seeked"); }
 
     await new Promise<void>((resolve, reject) => {
       let raf = 0;
-      const cleanup = () => {
-        cancelAnimationFrame(raf);
-        media.removeEventListener("ended", onEnded);
-        media.removeEventListener("error", onError);
-      };
-      const stop = () => {
-        cleanup();
-        if (recorder.state !== "inactive") recorder.stop();
-      };
+      const cleanup = () => { cancelAnimationFrame(raf); media.removeEventListener("ended", onEnded); media.removeEventListener("error", onError); };
+      const stop = () => { cleanup(); if (recorder.state !== "inactive") recorder.stop(); };
       const onEnded = () => stop();
-      const onError = () => {
-        cleanup();
-        if (recorder.state !== "inactive") recorder.stop();
-        reject(new Error("Media playback failed during export."));
-      };
+      const onError = () => { cleanup(); if (recorder.state !== "inactive") recorder.stop(); reject(new Error("Media playback failed during export.")); };
       recorder.onstop = () => resolve();
-      recorder.onerror = () => {
-        cleanup();
-        reject(new Error("Video export failed."));
-      };
-
+      recorder.onerror = () => { cleanup(); reject(new Error("Video export failed.")); };
       media.addEventListener("ended", onEnded);
       media.addEventListener("error", onError);
-
       const tick = () => {
         drawFrame();
+        const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
+        if (duration > 0) options?.onProgress?.(Math.min(100, (media.currentTime / duration) * 100));
         raf = requestAnimationFrame(tick);
       };
-
       recorder.start(250);
       drawFrame();
-      void media.play().then(() => tick()).catch((err) => {
-        cleanup();
-        if (recorder.state !== "inactive") recorder.stop();
-        reject(err instanceof Error ? err : new Error("Could not start video export playback."));
-      });
+      void media.play().then(() => tick()).catch((err) => { cleanup(); if (recorder.state !== "inactive") recorder.stop(); reject(err instanceof Error ? err : new Error("Could not start video export playback.")); });
     });
   } finally {
     restore();
-    if (!wasPaused) {
-      try {
-        await media.play();
-      } catch {
-        // ignore
-      }
-    }
+    if (!wasPaused) { try { await media.play(); } catch {} }
   }
 
-  if (!chunks.length) {
-    throw new Error("No video data was captured. Try again in a supported browser.");
-  }
+  if (!chunks.length) throw new Error("No video data was captured. Try again in a supported browser.");
 
-  const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+  const blob = new Blob(chunks, { type: mimeType || recorder.mimeType || "video/webm" });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${toDownloadBaseName(fileName)}.captions.webm`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const link = document.createElement("a");
+  link.href = url;
+  const ext = (mimeType || recorder.mimeType || "video/webm").includes("mp4") ? "mp4" : "webm";
+  link.download = `${toDownloadBaseName(fileName)}.captions.${ext}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

@@ -17,7 +17,70 @@
   aspect-ratio: 16 / 9;
   object-fit: contain;
   background: #000;
+  cursor: pointer;
 }
+
+.centerPlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: 3;
+  transition: transform 150ms ease, filter 150ms ease;
+}
+.centerPlay:hover { transform: translate(-50%, -50%) scale(1.04); filter: brightness(1.08); }
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+}
+
+.controlBtn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  flex: 0 0 auto;
+}
+.controlBtn:hover { background: rgba(255,255,255,0.06); border-color: var(--border-strong); }
+
+.timecode {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+}
+
+.seek {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  appearance: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); }
+.seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); }
+
 
 .audioStage {
   position: relative;
@@ -26,7 +89,7 @@
   align-items: center;
   gap: 13px;
   padding: 30px 22px 20px;
-  background: linear-gradient(180deg, #f5f5ed, #ecece0);
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)), #161617;
 }
 
 .audioHalo {
@@ -35,7 +98,7 @@
   width: 62px;
   height: 62px;
   border-radius: 20px;
-  background: var(--lime);
+  background: rgba(41,151,255,0.16);
   color: var(--ink);
 }
 

@@ -25,7 +25,7 @@ import { getMediaKind } from "@/lib/media/validate";
 import type { LanguageCode, TranscribeMode } from "@/lib/sarvam/types";
 import { buildCues } from "@/lib/subtitles/cues";
 import { applyCuePatch } from "@/lib/subtitles/karaoke";
-import { copyTranscript, downloadCueFile } from "@/lib/subtitles/export";
+import { copyTranscript, downloadCueFile, downloadVideoWithCaptions } from "@/lib/subtitles/export";
 import type { Cue, WordsPerLine } from "@/lib/subtitles/types";
 import { mergeCueWithNext, moveCue, nudgeCue, splitCue } from "@/lib/timeline/edit";
 import {
@@ -278,6 +278,8 @@ export default function Home() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isExportingVideo, setIsExportingVideo] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
   const [activeCueId, setActiveCueId] = useState<string | null>(null);
 
   const objectUrl = useRef<string | null>(null);
@@ -525,6 +527,27 @@ export default function Home() {
     setTimeout(() => setCopied(false), 1600);
   }, [cues]);
 
+  const handleDownloadVideo = useCallback(async () => {
+    if (!selection || selection.kind !== "video") return;
+    const media = mediaRef.current;
+    if (!(media instanceof HTMLVideoElement)) return;
+    setIsExportingVideo(true);
+    setExportProgress(0);
+    setError(null);
+    try {
+      await downloadVideoWithCaptions(media, cues, selection.file.name, {
+        fontSize: captionSettings.fontSize,
+        position: captionSettings.position,
+        onProgress: (p) => setExportProgress(Math.round(p)),
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not export video with captions.");
+    } finally {
+      setIsExportingVideo(false);
+      setExportProgress(0);
+    }
+  }, [selection, cues, captionSettings.fontSize, captionSettings.position]);
+
   const busy = phase === "extracting" || phase === "transcribing" || phase === "building";
   const activeStyleNote = OUTPUT_STYLES.find((style) => style.value === mode)?.note ?? "";
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
@@ -561,19 +584,17 @@ export default function Home() {
       <header className={styles.topbar}>
         <div className={styles.brand}>
           <span className={styles.brandMark} aria-hidden="true">
-            <Clapperboard size={21} />
+            <Clapperboard size={20} />
           </span>
-          <span>
-            <span className={styles.brandName}>
-              Caption<span>Studios</span>
-            </span>
-            <span className={styles.brandTag}>Word-timed captions for Indian-language reels</span>
-          </span>
+          <div>
+            <span className={styles.brandName}>Caption<span>Studios</span></span>
+            <span className={styles.brandTag}>Word-timed subtitles for Indian-language reels</span>
+          </div>
         </div>
-        <span className={styles.topMeta}>
-          <LockKeyhole size={13} aria-hidden="true" />
+        <div className={styles.topMeta}>
+          <LockKeyhole size={14} aria-hidden="true" />
           Local-first audio extraction
-        </span>
+        </div>
       </header>
 
       <section className={styles.hero} aria-labelledby="page-title">
@@ -856,7 +877,7 @@ export default function Home() {
               />
             )}
 
-            <div className={styles.exportBar}>
+            <div className={styles.exportBar} id="export-bar">
               <label className={styles.bomLabel}>
                 <input type="checkbox" checked={addBom} onChange={(event) => setAddBom(event.target.checked)} />
                 Add BOM (some Windows editors)
@@ -869,6 +890,15 @@ export default function Home() {
               </button>
               <button type="button" className={styles.exportButtonActive} disabled={!cues.length} onClick={() => handleExport("ass")}>
                 <FileDown size={13} /> ASS
+              </button>
+              <button
+                type="button"
+                className={styles.exportButtonActive}
+                disabled={!cues.length || selection?.kind !== "video" || isExportingVideo}
+                onClick={() => void handleDownloadVideo()}
+              >
+                {isExportingVideo ? <Loader2 size={13} className={styles.spin} /> : <FileDown size={13} />}
+                {isExportingVideo ? `Exporting ${exportProgress}%` : "Download"}
               </button>
               <button type="button" className={styles.exportButtonActive} disabled={!cues.length} onClick={() => void handleCopy()}>
                 {copied ? <Check size={13} /> : <ClipboardCopy size={13} />}
