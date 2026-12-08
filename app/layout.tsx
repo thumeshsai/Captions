@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import {
+  Anek_Telugu,
   Bebas_Neue,
+  Hind_Guntur,
   Inter,
   JetBrains_Mono,
+  Mandali,
   Montserrat,
   Noto_Sans_Devanagari,
   Noto_Sans_Kannada,
@@ -11,6 +14,7 @@ import {
   Noto_Sans_Telugu,
   Plus_Jakarta_Sans,
   Poppins,
+  Ramabhadra,
 } from "next/font/google";
 import "./globals.css";
 
@@ -91,17 +95,45 @@ const notoMalayalam = Noto_Sans_Malayalam({
   display: "swap",
 });
 
+const anekTelugu = Anek_Telugu({
+  subsets: ["telugu", "latin"],
+  weight: "variable",
+  variable: "--font-anek-telugu",
+  display: "swap",
+});
+
+const ramabhadra = Ramabhadra({
+  subsets: ["telugu", "latin"],
+  weight: "400",
+  variable: "--font-ramabhadra",
+  display: "swap",
+});
+
+const mandali = Mandali({
+  subsets: ["telugu", "latin"],
+  weight: "400",
+  variable: "--font-mandali",
+  display: "swap",
+});
+
+const hindGuntur = Hind_Guntur({
+  subsets: ["telugu", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-hind-guntur",
+  display: "swap",
+});
+
 const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: {
-    default: "Captions - Word-timed subtitles for Indian-language reels",
-    template: "%s | Captions",
+    default: "CaptionStudios - Word-timed subtitles for Indian-language reels",
+    template: "%s | CaptionStudios",
   },
   description:
     "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
-  applicationName: "Captions",
+  applicationName: "CaptionStudios",
   keywords: [
     "subtitles",
     "captions",
@@ -116,9 +148,9 @@ export const metadata: Metadata = {
     "word-timed captions",
     "reels subtitles",
   ],
-  authors: [{ name: "Captions" }],
-  creator: "Captions",
-  publisher: "Captions",
+  authors: [{ name: "CaptionStudios" }],
+  creator: "CaptionStudios",
+  publisher: "CaptionStudios",
   category: "video",
   alternates: {
     canonical: "/",
@@ -126,15 +158,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "/",
-    siteName: "Captions",
-    title: "Captions - Word-timed subtitles for Indian-language reels",
+    siteName: "CaptionStudios",
+    title: "CaptionStudios - Word-timed subtitles for Indian-language reels",
     description:
       "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Captions - Word-timed subtitles for Indian-language reels",
+    title: "CaptionStudios - Word-timed subtitles for Indian-language reels",
     description:
       "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
   },
@@ -157,7 +189,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#0c0b0a",
   colorScheme: "dark",
 };
 
@@ -177,6 +209,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         notoTamil.variable,
         notoKannada.variable,
         notoMalayalam.variable,
+        anekTelugu.variable,
+        ramabhadra.variable,
+        mandali.variable,
+        hindGuntur.variable,
       ].join(" ")}
     >
       <body>{children}</body>

@@ -244,7 +244,7 @@ export async function downloadVideoWithCaptions(
 
       const baseText = preset.textColor || "#FFFFFF";
       let fill: string | CanvasGradient = baseText;
-      let stroke = preset.strokeColor || "rgba(0,0,0,0.9)";
+      const stroke = preset.strokeColor || "rgba(0,0,0,0.9)";
       let strokeW = Math.max(4, fontSize * ((preset.mode === "hormozi" || preset.mode === "mrbeast") ? 0.16 : 0.12));
       let shadowColor = "transparent";
       let shadowBlur = 0;
@@ -255,7 +255,7 @@ export async function downloadVideoWithCaptions(
       }
 
       if (isActive) {
-        if (preset.mode === "karaoke" || preset.mode === "highlight-box" as any || preset.mode === "pill") {
+        if (preset.mode === "karaoke" || (preset.mode as string) === "highlight-box" || preset.mode === "pill") {
           // draw box behind active word
           const padX = fontSize * 0.12;
           const padY = fontSize * 0.08;

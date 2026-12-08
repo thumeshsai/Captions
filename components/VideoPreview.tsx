@@ -1,224 +1,337 @@
-"use client";
+﻿"use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { AudioLines, FileVideo2, Music2, Pause, Play, Trash2, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref, type RefObject } from "react";
+import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { CaptionOverlay } from "./CaptionOverlay";
 import type { MediaSelection } from "@/lib/media/types";
-import { formatBytes, formatDuration } from "@/lib/media/validate";
 import type { Cue } from "@/lib/subtitles/types";
 import type { CaptionSettings } from "@/lib/timeline/types";
 import styles from "./VideoPreview.module.css";
 
-type VideoPreviewProps = {
-  selection: MediaSelection;
-  onRemove: () => void;
-  cues: Cue[];
-  captionSettings: CaptionSettings;
+export type SubtitleCue = {
+  id?: string;
+  start: number;
+  end: number;
+  text: string;
+};
+
+export type SubtitleStyle = {
+  backgroundColor?: string;
+  color?: string;
+  fontSize?: number | string;
+  fontWeight?: number | string;
+  borderRadius?: number | string;
+  padding?: string;
+  bottom?: string;
+  maxWidth?: string;
+  textAlign?: "left" | "center" | "right";
+  lineHeight?: number | string;
+};
+
+export type VideoPreviewProps = {
+  src?: string;
+  poster?: string;
+  ariaLabel?: string;
+  subtitles?: SubtitleCue[];
+  subtitleStyle?: SubtitleStyle;
+  ref?: Ref<HTMLVideoElement>;
+  selection?: MediaSelection;
+  onRemove?: () => void;
+  cues?: Cue[];
+  captionSettings?: CaptionSettings;
   mediaRef?: RefObject<HTMLMediaElement | null>;
+  onPlayStateChange?: (playing: boolean) => void;
+  onTimeUpdate?: (timeSec: number) => void;
 };
 
 type VideoFrameElement = HTMLVideoElement & {
-  requestVideoFrameCallback?: (
-    callback: (now: number, metadata: { mediaTime?: number }) => void,
-  ) => number;
+  requestVideoFrameCallback?: (callback: (now: number, metadata: { mediaTime?: number }) => void) => number;
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
+const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75];
+
+function findActiveSubtitle(cues: SubtitleCue[], timeSec: number): SubtitleCue | null {
+  for (let i = cues.length - 1; i >= 0; i--) {
+    const cue = cues[i];
+    if (timeSec >= cue.start && timeSec < cue.end) return cue;
+  }
+  return null;
+}
+
+function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
 export function VideoPreview({
+  src,
+  poster,
+  ariaLabel = "Video preview",
+  subtitles,
+  subtitleStyle,
+  ref,
   selection,
-  onRemove,
+  onRemove: _onRemove,
   cues,
   captionSettings,
   mediaRef,
+  onPlayStateChange,
+  onTimeUpdate,
 }: VideoPreviewProps) {
-  const isVideo = selection.kind === "video";
-  const localRef = useRef<HTMLMediaElement | null>(null);
-  const ref = mediaRef ?? localRef;
+  const internalVideoRef = useRef<HTMLVideoElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const resolvedRef = (mediaRef as RefObject<HTMLVideoElement | null> | undefined) ?? internalVideoRef;
+
+  useImperativeHandle(ref, () => resolvedRef.current as HTMLVideoElement, [resolvedRef]);
+
+  const videoSrc = src ?? selection?.url ?? "";
+  const isVideo = selection ? selection.kind === "video" : true;
+  const hasEditorCaptions = Array.isArray(cues) && captionSettings != null;
+  const genericSubtitles = subtitles ?? [];
+
   const [timeSec, setTimeSec] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [duration, setDuration] = useState(selection.durationSec || 0);
+  const [rate, setRate] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
+    const el = resolvedRef.current;
+    if (!el) return;
 
-    const syncTime = () => setTimeSec(element.currentTime);
-    const syncPlay = () => setPlaying(!element.paused);
-    const syncDuration = () => setDuration(element.duration || selection.durationSec || 0);
-    const syncMute = () => setMuted(element.muted);
+    const onPlay = () => { setIsPlaying(true); onPlayStateChange?.(true); };
+    const onPause = () => { setIsPlaying(false); onPlayStateChange?.(false); };
+    const onTime = () => { const t = el.currentTime; setTimeSec(t); onTimeUpdate?.(t); };
+    const onEnded = () => { setIsPlaying(false); onPlayStateChange?.(false); };
+    const onError = () => setLoadError("Could not load this video.");
+    const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
+    const onVolume = () => setMuted(el.muted || el.volume === 0);
+    const onRate = () => setRate(el.playbackRate);
 
-    element.addEventListener("timeupdate", syncTime);
-    element.addEventListener("seeked", syncTime);
-    element.addEventListener("play", syncPlay);
-    element.addEventListener("pause", syncPlay);
-    element.addEventListener("loadedmetadata", syncDuration);
-    element.addEventListener("durationchange", syncDuration);
-    element.addEventListener("volumechange", syncMute);
+    el.addEventListener("play", onPlay);
+    el.addEventListener("pause", onPause);
+    el.addEventListener("timeupdate", onTime);
+    el.addEventListener("ended", onEnded);
+    el.addEventListener("error", onError);
+    el.addEventListener("loadedmetadata", onMeta);
+    el.addEventListener("durationchange", onMeta);
+    el.addEventListener("volumechange", onVolume);
+    el.addEventListener("ratechange", onRate);
 
     let frameHandle: number | null = null;
     let rafHandle: number | null = null;
     let cancelled = false;
-    const video = element as VideoFrameElement;
+    const video = el as VideoFrameElement;
     const hasFrameCallback = typeof video.requestVideoFrameCallback === "function";
-
     const subscribeFrames = () => {
       if (cancelled || !hasFrameCallback) return;
-      frameHandle = video.requestVideoFrameCallback!((_now, metadata) => {
-        setTimeSec(typeof metadata?.mediaTime === "number" ? metadata.mediaTime : element.currentTime);
+      frameHandle = video.requestVideoFrameCallback!((_now, meta) => {
+        setTimeSec(typeof meta?.mediaTime === "number" ? meta.mediaTime : el.currentTime);
         subscribeFrames();
       });
     };
     subscribeFrames();
-
     const tick = () => {
       if (cancelled) return;
-      setTimeSec(element.currentTime);
-      rafHandle = element.paused || element.ended ? null : requestAnimationFrame(tick);
+      setTimeSec(el.currentTime);
+      rafHandle = el.paused || el.ended ? null : requestAnimationFrame(tick);
     };
     const startPolling = () => {
       if (hasFrameCallback || rafHandle !== null) return;
       rafHandle = requestAnimationFrame(tick);
     };
-    element.addEventListener("play", startPolling);
-    element.addEventListener("playing", startPolling);
-    if (!element.paused) startPolling();
-    syncPlay();
-    syncDuration();
-    syncMute();
+    el.addEventListener("play", startPolling);
+    el.addEventListener("playing", startPolling);
+    if (!el.paused) startPolling();
+
+    setTimeSec(el.currentTime);
+    onMeta();
+    onVolume();
+    onRate();
 
     return () => {
       cancelled = true;
-      element.removeEventListener("timeupdate", syncTime);
-      element.removeEventListener("seeked", syncTime);
-      element.removeEventListener("play", syncPlay);
-      element.removeEventListener("pause", syncPlay);
-      element.removeEventListener("loadedmetadata", syncDuration);
-      element.removeEventListener("durationchange", syncDuration);
-      element.removeEventListener("volumechange", syncMute);
-      element.removeEventListener("play", startPolling);
-      element.removeEventListener("playing", startPolling);
+      el.removeEventListener("play", onPlay);
+      el.removeEventListener("pause", onPause);
+      el.removeEventListener("timeupdate", onTime);
+      el.removeEventListener("ended", onEnded);
+      el.removeEventListener("error", onError);
+      el.removeEventListener("loadedmetadata", onMeta);
+      el.removeEventListener("durationchange", onMeta);
+      el.removeEventListener("volumechange", onVolume);
+      el.removeEventListener("ratechange", onRate);
+      el.removeEventListener("play", startPolling);
+      el.removeEventListener("playing", startPolling);
       if (frameHandle !== null && typeof video.cancelVideoFrameCallback === "function") {
         video.cancelVideoFrameCallback(frameHandle);
       }
       if (rafHandle !== null) cancelAnimationFrame(rafHandle);
     };
-  }, [ref, selection.url, isVideo, selection.durationSec]);
+  }, [resolvedRef, videoSrc]);
 
-  const togglePlay = useCallback(() => {
-    const el = ref.current;
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(document.fullscreenElement === frameRef.current);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  function togglePlay() {
+    const el = resolvedRef.current;
     if (!el) return;
-    if (el.paused) void el.play();
+    if (el.paused) void el.play().catch(() => undefined);
     else el.pause();
-  }, [ref]);
+  }
 
-  const toggleMute = useCallback(() => {
-    const el = ref.current;
+  function toggleMute() {
+    const el = resolvedRef.current;
     if (!el) return;
     el.muted = !el.muted;
-  }, [ref]);
+  }
 
-  const onSeekBar = useCallback((value: number) => {
-    const el = ref.current;
+  function cycleSpeed() {
+    const el = resolvedRef.current;
+    if (!el) return;
+    const next = SPEEDS[(SPEEDS.indexOf(el.playbackRate) + 1) % SPEEDS.length] ?? 1;
+    el.playbackRate = next;
+  }
+
+  function seek(value: number) {
+    const el = resolvedRef.current;
     if (!el) return;
     el.currentTime = value;
     setTimeSec(value);
-  }, [ref]);
+  }
 
-  const pct = duration > 0 ? Math.min(100, (timeSec / duration) * 100) : 0;
+  function toggleFullscreen() {
+    const frame = frameRef.current;
+    if (!frame) return;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frame.requestFullscreen?.();
+  }
+
+  const progress = duration > 0 ? Math.min(100, (timeSec / duration) * 100) : 0;
+
+  const activeSubtitle = !hasEditorCaptions ? findActiveSubtitle(genericSubtitles, timeSec) : null;
+  const subtitleBoxStyle: CSSProperties = {
+    backgroundColor: subtitleStyle?.backgroundColor ?? "#ffffff",
+    color: subtitleStyle?.color ?? "#111111",
+    fontSize: subtitleStyle?.fontSize ?? "clamp(14px, 2.2vw, 24px)",
+    fontWeight: subtitleStyle?.fontWeight ?? 800,
+    borderRadius: subtitleStyle?.borderRadius ?? 10,
+    padding: subtitleStyle?.padding ?? "8px 14px",
+    maxWidth: subtitleStyle?.maxWidth ?? "86%",
+    textAlign: subtitleStyle?.textAlign ?? "center",
+    lineHeight: subtitleStyle?.lineHeight ?? 1.25,
+  };
 
   return (
-    <figure className={styles.preview}>
+    <div className={styles.player} ref={containerRef}>
       <div className={styles.stage}>
-        {isVideo ? (
-          <>
+        <div className={styles.frame} ref={frameRef}>
+          {isVideo ? (
             <video
-              ref={ref as RefObject<HTMLVideoElement>}
+              ref={resolvedRef as RefObject<HTMLVideoElement>}
               className={styles.video}
-              src={selection.url}
-              playsInline
+              src={videoSrc}
+              poster={poster}
+              aria-label={ariaLabel}
               preload="metadata"
+              playsInline
               onClick={togglePlay}
             />
-            {!playing ? (
-              <button type="button" className={styles.centerPlay} onClick={togglePlay} aria-label="Play">
+          ) : (
+            <div className={styles.audioStage}>
+              <audio ref={resolvedRef as RefObject<HTMLAudioElement>} src={videoSrc} preload="metadata" />
+              <span className={styles.audioLabel}>{selection?.file.name ?? "Audio"}</span>
+            </div>
+          )}
+
+          {!isPlaying && isVideo && !loadError && (
+            <button type="button" className={styles.centerPlay} onClick={togglePlay} aria-label="Play">
+              <span className={styles.centerPlayInner}>
                 <Play size={28} fill="currentColor" />
-              </button>
-            ) : null}
-          </>
-        ) : (
-          <div className={styles.audioStage}>
-            <span className={styles.audioHalo} aria-hidden="true">
-              <AudioLines size={32} />
-            </span>
-            <span className={styles.audioTitle} title={selection.file.name}>
-              {selection.file.name}
-            </span>
-            <audio
-              ref={ref as RefObject<HTMLAudioElement>}
-              className={styles.audio}
-              src={selection.url}
-              controls
-              preload="metadata"
+              </span>
+            </button>
+          )}
+
+          {hasEditorCaptions ? (
+            <CaptionOverlay
+              cues={cues as Cue[]}
+              timeSec={timeSec}
+              settings={captionSettings as CaptionSettings}
+              onSeek={(seekTime) => seek(seekTime)}
             />
-          </div>
-        )}
-        <CaptionOverlay
-          cues={cues}
-          timeSec={timeSec}
-          settings={captionSettings}
-          onSeek={(seekTime) => {
-            const element = ref.current;
-            if (!element) return;
-            element.currentTime = seekTime;
-          }}
-        />
+          ) : activeSubtitle ? (
+            <div className={styles.subtitleWrap} style={{ bottom: subtitleStyle?.bottom ?? "16%" }} aria-live="polite">
+              <div className={styles.subtitle} style={subtitleBoxStyle}>{activeSubtitle.text}</div>
+            </div>
+          ) : null}
+
+          {loadError && <div className={styles.error}>{loadError}</div>}
+        </div>
       </div>
 
-      {isVideo ? (
-        <div className={styles.controls}>
-          <button type="button" className={styles.controlBtn} onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
-            {playing ? <Pause size={16} /> : <Play size={16} fill="currentColor" />}
+      <div className={styles.controlsBar}>
+        <div className={styles.controlsLeft}>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={togglePlay}
+            aria-label={isPlaying ? "Pause" : "Play"}
+          >
+            {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
           </button>
-          <span className={styles.timecode}>{formatDuration(timeSec)}</span>
+
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={toggleMute}
+            aria-label={muted ? "Unmute" : "Mute"}
+          >
+            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+          </button>
+
+          <span className={styles.time}>
+            {formatTime(timeSec)} / {formatTime(duration)}
+          </span>
+        </div>
+
+        <div className={styles.controlsCenter}>
           <input
-            className={styles.seek}
             type="range"
+            className={styles.scrubber}
             min={0}
             max={duration || 0}
-            step={0.01}
+            step="any"
             value={Math.min(timeSec, duration || 0)}
-            onChange={(e) => onSeekBar(Number(e.target.value))}
-            aria-label="Seek video"
-            style={{ background: `linear-gradient(90deg, var(--primary) ${pct}%, rgba(255,255,255,0.12) ${pct}%)` }}
+            onChange={(e) => seek(Number(e.target.value))}
+            style={{ "--progress": `${progress}%` } as CSSProperties}
+            aria-label="Seek"
+            disabled={!duration}
           />
-          <span className={styles.timecode}>{formatDuration(duration)}</span>
-          <button type="button" className={styles.controlBtn} onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </div>
+
+        <div className={styles.controlsRight}>
+          <button type="button" className={styles.speedBtn} onClick={cycleSpeed} aria-label="Playback speed">
+            {rate}x
+          </button>
+
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
           </button>
         </div>
-      ) : null}
-
-      <figcaption className={styles.metaBar}>
-        <span className={styles.kindIcon} aria-hidden="true">
-          {isVideo ? <FileVideo2 size={14} /> : <Music2 size={14} />}
-        </span>
-        <span className={styles.fileName} title={selection.file.name}>
-          {selection.file.name}
-        </span>
-        <span className={styles.fileMeta}>
-          {formatDuration(duration || selection.durationSec)} · {formatBytes(selection.file.size)}
-        </span>
-        <button
-          type="button"
-          className={styles.removeButton}
-          onClick={onRemove}
-          aria-label="Remove media"
-          title="Remove media"
-        >
-          <Trash2 size={14} aria-hidden="true" />
-        </button>
-      </figcaption>
-    </figure>
+      </div>
+    </div>
   );
 }

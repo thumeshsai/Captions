@@ -3,6 +3,7 @@ import { planChunksForSamples, splitSamplesByPlans } from "./chunking";
 import { decodeAndResampleToMono16k } from "./decode";
 import { createWavBlob } from "./wav";
 import type { AudioChunk, DecodedAudio } from "./types";
+import { downsamplePeaks } from "@/lib/timeline/waveform";
 
 export type PrepareAudioOptions = {
   maxDurationSec?: number;
@@ -52,7 +53,7 @@ export function buildChunksFromSamples(samples: Float32Array, sampleRate = TARGE
 export async function prepareAudioChunks(
   file: File,
   options: PrepareAudioOptions = {},
-): Promise<{ decoded: DecodedAudio; chunks: AudioChunk[] }> {
+): Promise<{ decoded: DecodedAudio; chunks: AudioChunk[]; peaks: number[] }> {
   assertMediaConstraints(file, options);
 
   const decoded = await decodeAndResampleToMono16k(file);
@@ -73,5 +74,5 @@ export async function prepareAudioChunks(
     }
   }
 
-  return { decoded, chunks };
+  return { decoded, chunks, peaks: downsamplePeaks(decoded.samples, 1000) };
 }

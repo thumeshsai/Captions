@@ -1,175 +1,297 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Clock3, Combine, CopyPlus, Play, Redo2, Trash2, Undo2 } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookA,
+  Maximize2,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  Scissors,
+  Trash2,
+  Undo2,
+  Combine,
+  Magnet,
+  CircleHelp,
+} from "lucide-react";
 import type { Cue } from "@/lib/subtitles/types";
-import { validateTimes, type TimeValidation } from "@/lib/timeline/edit";
 import styles from "./Timeline.module.css";
 
 type TimelineProps = {
   cues: Cue[];
   activeCueId: string | null;
+  currentTime: number;
+  durationSec: number;
+  waveformPeaks: number[];
   canUndo: boolean;
   canRedo: boolean;
+  isPlaying?: boolean;
+
   onSelect: (id: string) => void;
   onEdit: (id: string, patch: Partial<Cue>) => void;
   onSplit: (id: string) => void;
+  onSplitAtPlayhead: () => void;
   onMerge: (id: string) => void;
   onDelete: (id: string) => void;
   onNudge: (id: string, delta: number) => void;
   onMove: (id: string, direction: -1 | 1) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onSeek: (timeSec: number) => void;
+  onAddCue: () => void;
+  onPlayPause: () => void;
 };
 
-function formatInput(value: number): string {
-  return value.toFixed(3);
+const RULER_H = 22;
+const CAPTION_TRACK_H = 72;
+const WAVEFORM_H = 64;
+
+function formatClock(sec: number): string {
+  const safe = Math.max(0, sec);
+  const m = Math.floor(safe / 60);
+  const s = Math.floor(safe % 60);
+  const cs = Math.floor((safe % 1) * 100);
+  return `${m}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
-function CueRow({
-  cue,
-  index,
-  active,
-  validation,
-  canMerge,
-  onSelect,
-  onEdit,
-  onSplit,
-  onMerge,
-  onDelete,
-  onNudge,
-  onMove,
-}: {
-  cue: Cue;
-  index: number;
-  active: boolean;
-  validation: TimeValidation;
-  canMerge: boolean;
+function formatDuration(sec: number): string {
+  const safe = Math.max(0, sec);
+  const m = Math.floor(safe / 60);
+  const s = Math.floor(safe % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName?.toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select" || el.isContentEditable;
+}
+
+type CueBlocksProps = {
+  cues: Cue[];
+  activeCueId: string | null;
+  pxPerSec: number;
   onSelect: (id: string) => void;
-  onEdit: (id: string, patch: Partial<Cue>) => void;
-  onSplit: (id: string) => void;
-  onMerge: (id: string) => void;
-  onDelete: (id: string) => void;
-  onNudge: (id: string, delta: number) => void;
-  onMove: (id: string, direction: -1 | 1) => void;
-}) {
-  const invalid = !validation.startValid || !validation.endValid || validation.overlap;
+  onSeek: (timeSec: number) => void;
+};
 
+const CueBlocks = memo(function CueBlocks({ cues, activeCueId, pxPerSec, onSelect, onSeek }: CueBlocksProps) {
   return (
-    <article
-      className={`${styles.cueRow} ${active ? styles.active : ""} ${invalid ? styles.invalid : ""}`}
-    >
-      <div className={styles.rowTop}>
-        <button
-          type="button"
-          className={styles.playButton}
-          title={`Play from cue ${index + 1}`}
-          aria-label={`Play from cue ${index + 1}`}
-          onClick={() => onSelect(cue.id)}
-        >
-          <Play size={12} />
-        </button>
-        <span className={styles.cueNumber}>{String(index + 1).padStart(2, "0")}</span>
-        <div className={styles.timeInputs}>
-          <label>
-            <span className={styles.srOnly}>Start time</span>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              value={formatInput(cue.start)}
-              aria-invalid={!validation.startValid || validation.overlap}
-              onChange={(event) => onEdit(cue.id, { start: Number(event.target.value) })}
-            />
-          </label>
-          <span aria-hidden="true">→</span>
-          <label>
-            <span className={styles.srOnly}>End time</span>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              value={formatInput(cue.end)}
-              aria-invalid={!validation.endValid || validation.overlap}
-              onChange={(event) => onEdit(cue.id, { end: Number(event.target.value) })}
-            />
-          </label>
-        </div>
-        <div className={styles.rowActions}>
-          <button type="button" title="Nudge earlier 0.1s" aria-label="Nudge earlier 0.1s" onClick={() => onNudge(cue.id, -0.1)}>
-            <ChevronDown size={13} />
+    <>
+      {cues.map((cue) => {
+        const left = cue.start * pxPerSec;
+        const blockWidth = Math.max(28, (cue.end - cue.start) * pxPerSec);
+        const selectedBlock = cue.id === activeCueId;
+        const tiny = blockWidth < 34;
+        return (
+          <button
+            key={cue.id}
+            type="button"
+            className={`${styles.cueBlock} ${selectedBlock ? styles.cueBlockSelected : ""}`}
+            style={{ left, width: blockWidth }}
+            title={`${cue.text}\n${cue.start.toFixed(2)}s - ${cue.end.toFixed(2)}s (${(cue.end - cue.start).toFixed(2)}s)`}
+            aria-pressed={selectedBlock}
+            onClick={(e) => { e.stopPropagation(); onSelect(cue.id); }}
+            onDoubleClick={(e) => { e.stopPropagation(); onSeek(cue.start); }}
+          >
+            {!tiny && <span className={styles.cueBlockText}>{cue.text || "Empty caption"}</span>}
           </button>
-          <button type="button" title="Nudge later 0.1s" aria-label="Nudge later 0.1s" onClick={() => onNudge(cue.id, 0.1)}>
-            <ChevronUp size={13} />
-          </button>
-          <button type="button" title="Move up" aria-label="Move up" disabled={index === 0} onClick={() => onMove(cue.id, -1)}>
-            <ChevronUp size={13} />
-          </button>
-          <button type="button" title="Move down" aria-label="Move down" onClick={() => onMove(cue.id, 1)}>
-            <ChevronDown size={13} />
-          </button>
-          <button type="button" title="Split cue" aria-label="Split cue" onClick={() => onSplit(cue.id)}>
-            <CopyPlus size={13} />
-          </button>
-          <button type="button" title="Merge with next" aria-label="Merge with next" disabled={!canMerge} onClick={() => onMerge(cue.id)}>
-            <Combine size={13} />
-          </button>
-          <button type="button" title="Delete cue" aria-label="Delete cue" className={styles.danger} onClick={() => onDelete(cue.id)}>
-            <Trash2 size={13} />
-          </button>
-        </div>
-      </div>
-      <textarea
-        rows={2}
-        value={cue.text}
-        aria-label={`Cue ${index + 1} text`}
-        onChange={(event) => onEdit(cue.id, { text: event.target.value })}
-      />
-      {invalid && (
-        <p className={styles.errorText} role="alert">
-          {validation.overlap ? "Cue overlaps the next one." : "Start must be before end."}
-        </p>
-      )}
-    </article>
+        );
+      })}
+    </>
   );
-}
+});
 
 export function Timeline(props: TimelineProps) {
-  const validation = validateTimes(props.cues);
+  const [zoom, setZoom] = useState(80);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [snap, setSnap] = useState(true);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [viewportW, setViewportW] = useState(800);
+
+  const duration = Math.max(props.durationSec, props.cues[props.cues.length - 1]?.end ?? 0, 1);
+  const pxPerSec = zoom;
+  const width = Math.max(viewportW, Math.ceil(duration * pxPerSec));
+  const selected = props.cues.find((c) => c.id === props.activeCueId) ?? null;
+  const playheadX = Math.max(0, Math.min(width, props.currentTime * pxPerSec));
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setViewportW(el.clientWidth || 800));
+    ro.observe(el);
+    setViewportW(el.clientWidth || 800);
+    return () => ro.disconnect();
+  }, []);
+
+  // Default to fit on load / when duration becomes known.
+  const didFitRef = useRef(false);
+  useEffect(() => {
+    if (didFitRef.current) return;
+    if (!duration || !scrollRef.current) return;
+    const vw = scrollRef.current.clientWidth || 800;
+    const next = Math.max(20, Math.min(220, vw / Math.max(duration, 1)));
+    setZoom(next);
+    didFitRef.current = true;
+  }, [duration]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      const meta = event.metaKey || event.ctrlKey;
+
+      if (key === " " || event.code === "Space") {
+        event.preventDefault();
+        props.onPlayPause();
+        return;
+      }
+      if (meta && key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        props.onUndo();
+        return;
+      }
+      if (meta && key === "z" && event.shiftKey) {
+        event.preventDefault();
+        props.onRedo();
+        return;
+      }
+      if (!meta && key === "s") {
+        event.preventDefault();
+        props.onSplitAtPlayhead();
+        return;
+      }
+      if (!meta && key === "m") {
+        event.preventDefault();
+        if (selected) props.onMerge(selected.id);
+        return;
+      }
+      if (!meta && (key === "delete" || key === "backspace")) {
+        if (selected) {
+          event.preventDefault();
+          props.onDelete(selected.id);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [props, selected]);
+
+
+
+  const seekFromClientX = (clientX: number, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    const x = clientX - rect.left;
+    props.onSeek(Math.max(0, Math.min(duration, x / pxPerSec)));
+  };
+
+  const onTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    seekFromClientX(e.clientX, e.currentTarget);
+  };
+  const onTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.buttons !== 1) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    seekFromClientX(e.clientX, e.currentTarget);
+  };
+
+
+  // Auto-scroll to keep playhead visible while playing.
+  useEffect(() => {
+    if (!props.isPlaying) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const x = props.currentTime * pxPerSec;
+    const left = el.scrollLeft;
+    const right = left + el.clientWidth;
+    if (x < left + 40 || x > right - 80) {
+      el.scrollLeft = Math.max(0, x - 80);
+    }
+  }, [props.currentTime, props.isPlaying, pxPerSec]);
+
+  const onZoomWheel: React.WheelEventHandler<HTMLDivElement> = (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const delta = -e.deltaY;
+    setZoom((z) => Math.max(20, Math.min(220, z + (delta > 0 ? 6 : -6))));
+  };
+
+  const fit = () => {
+    const vw = scrollRef.current?.clientWidth || 800;
+    setZoom(Math.max(20, Math.min(220, vw / Math.max(duration, 1))));
+  };
 
   return (
     <div className={styles.timeline}>
-      <div className={styles.timelineToolbar}>
-        <span className={styles.toolbarLabel}>
-          <Clock3 size={13} aria-hidden="true" /> {props.cues.length} cues
-        </span>
-        <div className={styles.toolbarActions}>
-          <button type="button" onClick={props.onUndo} disabled={!props.canUndo} aria-label="Undo">
-            <Undo2 size={14} /> Undo
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarLeft}>
+          <button type="button" className={styles.playBtn} onClick={props.onPlayPause} aria-label={props.isPlaying ? "Pause" : "Play"} title={props.isPlaying ? "Pause" : "Play"}>
+            {props.isPlaying ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" style={{ marginLeft: 1 }} />}
           </button>
-          <button type="button" onClick={props.onRedo} disabled={!props.canRedo} aria-label="Redo">
-            <Redo2 size={14} /> Redo
-          </button>
+          <span className={styles.timeReadout} aria-label="Playback time">
+            <span className={styles.timeCurrent}>{formatClock(props.currentTime)}</span>
+            <span className={styles.timeSep}> / </span>
+            <span className={styles.timeTotal}>{formatDuration(duration)}</span>
+          </span>
+
+          <span className={styles.sep} />
+
+          <button type="button" className={styles.toolBtn} onClick={props.onAddCue} title="Add text"><Plus size={14} aria-hidden="true" /> <span className={styles.btnLabel}>Text</span></button>
+          <button type="button" className={styles.toolBtn} onClick={props.onSplitAtPlayhead} disabled={!props.cues.length} title="Split (S)"><Scissors size={14} aria-hidden="true" /> <span className={styles.btnLabel}>Split</span></button>
+          <button type="button" className={styles.toolBtn} onClick={() => selected && props.onMerge(selected.id)} disabled={!selected} title="Merge (M)"><Combine size={14} aria-hidden="true" /> <span className={styles.btnLabel}>Merge</span></button>
+          <button type="button" className={styles.toolBtn} onClick={() => selected && props.onDelete(selected.id)} disabled={!selected} title="Delete (Del)"><Trash2 size={14} aria-hidden="true" /> <span className={styles.btnLabel}>Delete</span></button>
+
+          <span className={styles.sep} />
+
+          <button type="button" className={styles.iconBtn} onClick={props.onUndo} disabled={!props.canUndo} aria-label="Undo" title="Undo (Ctrl/Cmd+Z)"><Undo2 size={15} aria-hidden="true" /></button>
+          <button type="button" className={styles.iconBtn} onClick={props.onRedo} disabled={!props.canRedo} aria-label="Redo" title="Redo (Ctrl/Cmd+Shift+Z)"><Redo2 size={15} aria-hidden="true" /></button>
+
+          <span className={styles.sep} />
+
+          <button type="button" className={styles.toolBtn} onClick={() => { /* dictionary placeholder - no-op */ }} title="Dictionary"><BookA size={14} aria-hidden="true" /> <span className={styles.btnLabel}>Dictionary</span></button>
+        </div>
+
+        <div className={styles.toolbarRight}>
+          <div className={styles.zoomGroup}>
+            <button type="button" className={styles.iconBtn} onClick={() => setZoom((z) => Math.max(20, z - 10))} aria-label="Zoom out" title="Zoom out"><Minus size={14} aria-hidden="true" /></button>
+            <input type="range" className={styles.zoomSlider} min={20} max={220} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Timeline zoom" />
+            <button type="button" className={styles.iconBtn} onClick={() => setZoom((z) => Math.min(220, z + 10))} aria-label="Zoom in" title="Zoom in"><Plus size={14} aria-hidden="true" /></button>
+          </div>
+          <button type="button" className={styles.iconBtn} onClick={fit} aria-label="Fit timeline" title="Fit"><Maximize2 size={14} aria-hidden="true" /></button>
+          <button type="button" className={styles.iconBtn + (snap ? " " + styles.iconBtnActive : "")} onClick={() => setSnap((v) => !v)} aria-pressed={snap} aria-label="Snap" title={snap ? "Snap: on" : "Snap: off"}><Magnet size={14} aria-hidden="true" /></button>
+          <button type="button" className={styles.iconBtn} onClick={() => setShowShortcuts((v) => !v)} aria-pressed={showShortcuts} aria-label="Keyboard shortcuts" title="Shortcuts"><CircleHelp size={14} aria-hidden="true" /></button>
         </div>
       </div>
 
-      <div className={styles.cueList}>
-        {props.cues.map((cue, index) => (
-          <CueRow
-            key={cue.id}
-            cue={cue}
-            index={index}
-            active={props.activeCueId === cue.id}
-            validation={validation[cue.id] ?? { startValid: true, endValid: true, overlap: false }}
-            canMerge={index < props.cues.length - 1}
-            onSelect={props.onSelect}
-            onEdit={props.onEdit}
-            onSplit={props.onSplit}
-            onMerge={props.onMerge}
-            onDelete={props.onDelete}
-            onNudge={props.onNudge}
-            onMove={props.onMove}
-          />
-        ))}
+      {showShortcuts && (
+        <div className={styles.shortcuts} role="note">
+          <span><kbd>Space</kbd> Play/Pause</span>
+          <span><kbd>S</kbd> Split</span>
+          <span><kbd>M</kbd> Merge</span>
+          <span><kbd>Del</kbd> Delete</span>
+          <span><kbd>Ctrl/Cmd+Z</kbd> Undo</span>
+          <span><kbd>Ctrl/Cmd+Shift+Z</kbd> Redo</span>
+        </div>
+      )}
+
+      <div className={styles.scrollArea} ref={scrollRef} onWheel={onZoomWheel}>
+        <div className={styles.canvas} style={{ width }}>
+
+
+          <div className={styles.track} style={{ width }} onPointerDown={onTrackPointerDown} onPointerMove={onTrackPointerMove}>
+            <CueBlocks cues={props.cues} activeCueId={props.activeCueId} pxPerSec={pxPerSec} onSelect={props.onSelect} onSeek={props.onSeek} />
+          </div>
+
+
+          <div className={styles.playhead} style={{ left: playheadX }} aria-hidden="true">
+            <span className={styles.playheadHead} />
+            <span className={styles.playheadLine} />
+          </div>
+        </div>
       </div>
     </div>
   );

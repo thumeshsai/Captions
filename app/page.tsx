@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -9,14 +9,14 @@ import {
   ClipboardCopy,
   FileDown,
   Loader2,
-  LockKeyhole,
-  Play,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import { Dropzone } from "@/components/Dropzone";
+import { EditorShell } from "@/components/EditorShell";
+import { TemplateCard } from "@/components/TemplateCard";
 import { Timeline } from "@/components/Timeline";
 import { VideoPreview } from "@/components/VideoPreview";
 import { prepareAudioChunks } from "@/lib/audio";
@@ -35,10 +35,10 @@ import {
   CAPTION_FONT_MAX,
   CAPTION_FONT_STACK,
   CAPTION_POSITION_OPTIONS,
-  CAPTION_STYLE_OPTIONS,
   CAPTION_STYLE_PRESETS,
   DEFAULT_CAPTION_SETTINGS,
   getCaptionStylePreset,
+  normalizeCaptionStyleId,
   type CaptionAnimation,
   type CaptionFont,
   type CaptionPosition,
@@ -135,6 +135,8 @@ type PersistedState = {
   addBom: boolean;
   captionSettings: CaptionSettings;
   cues: Cue[];
+  transcriptItems: TranscriptItem[];
+  transcriptMeta: { fileName: string; mode: TranscribeMode; languageCode: LanguageCode } | null;
 };
 
 type HistoryState = {
@@ -196,11 +198,7 @@ function readPersistedState(): PersistedState | null {
           typeof storedWordHighlight === "boolean"
             ? storedWordHighlight
             : DEFAULT_CAPTION_SETTINGS.wordHighlight,
-        captionStyle:
-          typeof storedCaption?.captionStyle === "string" &&
-          CAPTION_STYLE_PRESETS.some((o) => o.id === storedCaption.captionStyle)
-            ? (storedCaption.captionStyle as CaptionSettings["captionStyle"])
-            : DEFAULT_CAPTION_SETTINGS.captionStyle,
+        captionStyle: normalizeCaptionStyleId(storedCaption?.captionStyle),
         animation:
           typeof storedAnimation === "string" &&
           CAPTION_ANIMATION_OPTIONS.some((o) => o.value === storedAnimation)
@@ -210,15 +208,25 @@ function readPersistedState(): PersistedState | null {
       cues: Array.isArray(parsed.cues)
         ? parsed.cues
             .filter((c): c is Cue => !!c && typeof c === "object")
-            .map((c: any, i) => ({
+            .map((c: Record<string, unknown>, i) => ({
               id: typeof c.id === "string" ? c.id : `cue-${i + 1}`,
-              start: Number.isFinite(c.start) ? Math.max(0, c.start) : 0,
-              end: Number.isFinite(c.end) ? Math.max(0, c.end) : 0,
+              start: typeof c.start === "number" && Number.isFinite(c.start) ? Math.max(0, c.start) : 0,
+              end: typeof c.end === "number" && Number.isFinite(c.end) ? Math.max(0, c.end) : 0,
               text: typeof c.text === "string" ? c.text : "",
               words: Array.isArray(c.words) ? c.words : undefined,
             }))
             .filter((c) => c.end > c.start || c.text.trim().length > 0)
         : [],
+      transcriptItems: Array.isArray((parsed as Record<string, unknown>).transcriptItems)
+        ? ((parsed as Record<string, unknown>).transcriptItems as TranscriptItem[]).filter((t) => t && typeof t.text === "string")
+        : [],
+      transcriptMeta: (parsed as Record<string, unknown>).transcriptMeta && typeof (parsed as Record<string, unknown>).transcriptMeta === "object"
+        ? {
+            fileName: typeof ((parsed as Record<string, unknown>).transcriptMeta as Record<string, unknown>).fileName === "string" ? (((parsed as Record<string, unknown>).transcriptMeta as Record<string, unknown>).fileName as string) : "",
+            mode: OUTPUT_STYLES.some((item) => item.value === ((parsed as Record<string, unknown>).transcriptMeta as Record<string, unknown>).mode) ? (((parsed as Record<string, unknown>).transcriptMeta as Record<string, unknown>).mode as TranscribeMode) : "transcribe",
+            languageCode: LANGUAGES.some((item) => item.value === ((parsed as Record<string, unknown>).transcriptMeta as Record<string, unknown>).languageCode) ? (((parsed as Record<string, unknown>).transcriptMeta as Record<string, unknown>).languageCode as LanguageCode) : "unknown",
+          }
+        : null,
     };
   } catch {
     // Storage may be unavailable or contain bad data - safe to ignore.
@@ -227,50 +235,21 @@ function readPersistedState(): PersistedState | null {
 }
 
 const subscribeNoop = () => () => {};
-const getHydratedClient = () => true;
-const getHydratedServer = () => false;
+const getMountedClient = () => true;
+const getMountedServer = () => false;
 
-function HydrationShell() {
+function StudioLoadingShell() {
   return (
-    <main className={styles.app} aria-busy="true">
-      <header className={styles.topbar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">
-            <Clapperboard size={21} />
-          </span>
-          <span>
-            <span className={styles.brandName}>
-              Caption<span>Studios</span>
-            </span>
-            <span className={styles.brandTag}>Word-timed captions for Indian-language reels</span>
-          </span>
-        </div>
-      </header>
-      <section className={styles.hero}>
-        <span className={styles.eyebrow}>
-          <Sparkles size={12} aria-hidden="true" />
-          Built for fast-turnaround reels
-        </span>
-        <h1>
-          Reel-ready subtitles, <span className={styles.heroAccent}>timed to the word.</span>
-        </h1>
-        <p>Opening a fresh studio…</p>
-      </section>
-      <div className={styles.studio}>
-        <section className={styles.panel}>
-          <div className={styles.panelBody}>Loading your studio…</div>
-        </section>
-        <section className={styles.panel}>
-          <div className={styles.timelineBody}>Preparing the timeline…</div>
-        </section>
-      </div>
+    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0c0b0a', color: '#f5f1eb', fontFamily: 'sans-serif' }}>
+      <div style={{ opacity: 0.7, fontSize: 14 }}>Loading studio...</div>
     </main>
   );
 }
 
-export default function Home() {
-  const initialSession = useMemo(() => readPersistedState(), []);
-  const isHydrated = useSyncExternalStore(subscribeNoop, getHydratedClient, getHydratedServer);
+function StudioApp() {
+    const initialSession = useMemo(() => {
+    try { return readPersistedState(); } catch { return null; }
+  }, []);
   const [selection, setSelection] = useState<MediaSelection | null>(null);
   const [languageCode, setLanguageCode] = useState<LanguageCode>(initialSession?.languageCode ?? "unknown");
   const [mode, setMode] = useState<TranscribeMode>(initialSession?.mode ?? "transcribe");
@@ -280,6 +259,7 @@ export default function Home() {
   const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(
     initialSession?.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
+  const [transcriptMeta, setTranscriptMeta] = useState<PersistedState["transcriptMeta"]>(initialSession?.transcriptMeta ?? null);
   const [history, setHistory] = useState<HistoryState>({
     past: [],
     present: initialSession?.cues ?? [],
@@ -292,15 +272,20 @@ export default function Home() {
   const [isExportingVideo, setIsExportingVideo] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [activeCueId, setActiveCueId] = useState<string | null>(null);
+  const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  const [playheadSec, setPlayheadSec] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   const objectUrl = useRef<string | null>(null);
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const retryRef = useRef<((chunkIndex: number) => Promise<void>) | null>(null);
   const progressRef = useRef<TranscriptionProgress | null>(null);
-  const lastItemsRef = useRef<TranscriptItem[]>([]);
+  const lastItemsRef = useRef<TranscriptItem[]>(initialSession?.transcriptItems ?? []);
+  const prevWordsPerLine = useRef<WordsPerLine>(initialSession?.wordsPerLine ?? 3);
 
   const cues = history.present;
+  const [restoreReady] = useState(true);
 
   // Persist settings and timeline so refresh keeps the current state.
   useEffect(() => {
@@ -313,12 +298,14 @@ export default function Home() {
         addBom,
         captionSettings,
         cues,
+        transcriptItems: lastItemsRef.current,
+        transcriptMeta,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Private mode or quota - ignore.
     }
-  }, [languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues]);
+  }, [languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues, transcriptMeta]);
 
   useEffect(() => {
     let cancelled = false;
@@ -350,6 +337,34 @@ export default function Home() {
     releaseObjectUrl();
   }, [releaseObjectUrl]);
 
+  useEffect(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    const sync = () => setPlayheadSec(el.currentTime);
+    el.addEventListener("timeupdate", sync);
+    el.addEventListener("seeked", sync);
+    el.addEventListener("loadedmetadata", sync);
+    let raf = 0;
+    const tick = () => {
+      setPlayheadSec(el.currentTime);
+      raf = !el.paused && !el.ended ? requestAnimationFrame(tick) : 0;
+    };
+    const onPlay = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    el.addEventListener("play", onPlay);
+    el.addEventListener("playing", onPlay);
+    sync();
+    return () => {
+      el.removeEventListener("timeupdate", sync);
+      el.removeEventListener("seeked", sync);
+      el.removeEventListener("loadedmetadata", sync);
+      el.removeEventListener("play", onPlay);
+      el.removeEventListener("playing", onPlay);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [selection?.url]);
+
   const handleSelect = useCallback(
     (file: File, durationSec: number) => {
       const kind = getMediaKind(file);
@@ -365,6 +380,7 @@ export default function Home() {
       setActiveCueId(null);
       setHistory({ past: [], present: [], future: [] });
       lastItemsRef.current = [];
+      setTranscriptMeta(null);
 
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       const url = URL.createObjectURL(file);
@@ -388,8 +404,11 @@ export default function Home() {
     setActiveCueId(null);
     setHistory({ past: [], present: [], future: [] });
     lastItemsRef.current = [];
+    setTranscriptMeta(null);
     void clearMediaSelection();
   }, [releaseObjectUrl]);
+
+  const busy = phase === "extracting" || phase === "transcribing" || phase === "building";
 
   const commitCues = useCallback((next: Cue[] | ((current: Cue[]) => Cue[])) => {
     setHistory((current) => {
@@ -398,8 +417,23 @@ export default function Home() {
     });
   }, []);
 
-  const handleGenerate = useCallback(async () => {
-    if (!selection) return;
+  const handleGenerate = useCallback(async (force = false) => {
+    if (!selection || busy) return;
+
+    // Reuse existing transcription (no API call) when we already have it for this file/mode/language.
+    const canReuse =
+      !force &&
+      lastItemsRef.current.length > 0 &&
+      transcriptMeta?.fileName === selection.file.name &&
+      transcriptMeta?.mode === mode &&
+      transcriptMeta?.languageCode === languageCode;
+    if (canReuse) {
+      const built = buildCues(lastItemsRef.current, mode === "translate" ? "segment" : "word", { wordsPerLine });
+      commitCues(built);
+      setPhase("done");
+      setError(null);
+      return;
+    }
 
     setError(null);
     setCopied(false);
@@ -413,7 +447,8 @@ export default function Home() {
     setProgress(null);
 
     try {
-      const { chunks } = await prepareAudioChunks(selection.file);
+      const { chunks, peaks } = await prepareAudioChunks(selection.file);
+      setWaveformPeaks(peaks);
       if (controller.signal.aborted) return;
 
       setPhase("transcribing");
@@ -437,6 +472,7 @@ export default function Home() {
 
       setPhase("building");
       lastItemsRef.current = result.items;
+      setTranscriptMeta({ fileName: selection.file.name, mode, languageCode });
       const built = buildCues(result.items, mode === "translate" ? "segment" : "word", { wordsPerLine });
       commitCues(built);
       retryRef.current = result.retryChunk;
@@ -494,6 +530,37 @@ export default function Home() {
     (id: string) => commitCues((current) => current.filter((cue) => cue.id !== id)),
     [commitCues],
   );
+
+  const handlePlayPause = useCallback(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (el.paused) void el.play();
+    else el.pause();
+  }, []);
+
+  const handleSeek = useCallback((timeSec: number) => {
+    const el = mediaRef.current;
+    if (!el) return;
+    el.currentTime = Math.max(0, timeSec);
+    setPlayheadSec(el.currentTime);
+  }, []);
+
+  const handleAddCue = useCallback(() => {
+    const t = mediaRef.current?.currentTime ?? playheadSec;
+    const last = cues[cues.length - 1];
+    const start = last && t < last.end ? last.end : t;
+    const end = start + 1.5;
+    const id = `cue-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    commitCues((current) => [...current, { id, start, end, text: "New caption" }]);
+    setActiveCueId(id);
+  }, [cues, commitCues, playheadSec]);
+
+  const handleSplitAtPlayhead = useCallback(() => {
+    const t = mediaRef.current?.currentTime ?? playheadSec;
+    const target = cues.find((c) => c.id === activeCueId && t > c.start + 0.05 && t < c.end - 0.05)
+      ?? cues.find((c) => t > c.start + 0.05 && t < c.end - 0.05);
+    if (target) handleSplit(target.id);
+  }, [cues, activeCueId, handleSplit, playheadSec]);
   const handleNudge = useCallback(
     (id: string, delta: number) => commitCues((current) => nudgeCue(current, id, delta)),
     [commitCues],
@@ -562,7 +629,7 @@ export default function Home() {
     }
   }, [selection, cues, captionSettings.fontSize, captionSettings.position]);
 
-  const busy = phase === "extracting" || phase === "transcribing" || phase === "building";
+
   const activeStyleNote = OUTPUT_STYLES.find((style) => style.value === mode)?.note ?? "";
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
 
@@ -576,7 +643,7 @@ export default function Home() {
     if (phase === "done") {
       const failed = progress?.failedChunks ?? 0;
       return failed > 0
-        ? `Finished with ${failed} failed part${failed === 1 ? "" : "s"}`
+        ? `Finished with ${failed} failed chunk${failed === 1 ? "" : "s"}`
         : "Done — fine-tune your captions";
     }
     return "Ready when you are";
@@ -584,375 +651,327 @@ export default function Home() {
 
   useEffect(() => {
     if (phase === "extracting" || phase === "transcribing" || phase === "building") return;
+    if (prevWordsPerLine.current === wordsPerLine) return; // don't wipe restored/manual edits on mount
+    prevWordsPerLine.current = wordsPerLine;
     const items = lastItemsRef.current;
     if (!items.length) return;
-    const built = buildCues(items, mode === "translate" ? "segment" : "word", { wordsPerLine });
+    // Local-only rechunk from existing transcript (no API). Does not run on mode/language changes.
+    const built = buildCues(items, transcriptMeta?.mode === "translate" ? "segment" : "word", { wordsPerLine });
     setHistory({ past: [], present: built, future: [] });
     setActiveCueId(null);
-  }, [wordsPerLine, mode, phase]);
+  }, [wordsPerLine, phase, transcriptMeta?.mode]);
 
-  if (!isHydrated) return <HydrationShell />;
+﻿
+  const saveStatus = "Saved" as const;
 
-  return (
-    <main className={styles.app}>
-      <header className={styles.topbar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">
-            <Clapperboard size={20} />
-          </span>
-          <div>
-            <span className={styles.brandName}>Caption<span>Studios</span></span>
-            <span className={styles.brandTag}>Word-timed subtitles for Indian-language reels</span>
-          </div>
-        </div>
-        <div className={styles.topMeta}>
-          <LockKeyhole size={14} aria-hidden="true" />
-          Local-first audio extraction
-        </div>
-      </header>
+  const outputScriptLabel =
+    mode === "transcribe" ? "Native" : mode === "codemix" ? "Mixed" : mode === "translit" ? "Roman" : "English";
+  const canExportVideo = Boolean(selection?.kind === "video" && cues.length > 0 && !isExportingVideo);
 
-      <section className={styles.hero} aria-labelledby="page-title">
-        <span className={styles.eyebrow}>
-          <Sparkles size={12} aria-hidden="true" />
-          Built for fast-turnaround reels
+  const topBar = (
+    <>
+      <div className={styles.brand}>
+        <span className={styles.brandMark} aria-hidden="true">
+          <Clapperboard size={18} />
         </span>
-        <h1 id="page-title">
-          Reel-ready subtitles, <span className={styles.heroAccent}>timed to the word.</span>
-        </h1>
-        <p>
-          Drop a clip, choose how the words should look, then export editable SRT or VTT for
-          CapCut, Premiere or DaVinci. Made for <strong>Telugu, Hindi, Tamil, Kannada, Malayalam</strong>{" "}
-          and English.
-        </p>
-      </section>
+        <div className={styles.brandText}>
+          <span className={styles.brandName}>Caption<span>Studios</span></span>
+          <span className={styles.saveStatus} aria-live="polite">
+            {saveStatus}
+          </span>
+        </div>
+      </div>
+      <div className={styles.topActions}>
+        <button type="button" className={styles.secondaryButton} onClick={handleRemove}>
+          <RotateCcw size={14} aria-hidden="true" /> New clip
+        </button>
+        <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("srt")}>
+          <FileDown size={14} aria-hidden="true" /> Download .SRT
+        </button>
+        <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("vtt")}>
+          <FileDown size={14} aria-hidden="true" /> Download .VTT
+        </button>
+        <button type="button" className={styles.primaryButton} disabled={!canExportVideo} onClick={() => void handleDownloadVideo()}>
+          {isExportingVideo ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <FileDown size={14} aria-hidden="true" />}
+          {isExportingVideo ? `Exporting ${exportProgress}%` : "Export"}
+        </button>
+      </div>
+    </>
+  );
 
-      <div className={styles.studio}>
-        <section className={styles.panel} aria-labelledby="source-heading">
-          <header className={styles.panelHeader}>
-            <span className={styles.stepChip} aria-hidden="true">01</span>
-            <div className={styles.panelHeading}>
-              <h2 id="source-heading">Source clip</h2>
-              <p>Video or audio, up to 3 minutes</p>
+  const leftPanel = (
+    <>
+      <div className={styles.panelSection}>
+        <div className={styles.sectionHead}>
+          <div>
+            <p className={styles.sectionTitle}><Captions size={13} aria-hidden="true" /> Captions</p>
+            <p className={styles.sectionSub}>Edit text and timing</p>
+          </div>
+          <span className={styles.scriptBadge} title="Current output script">{outputScriptLabel}</span>
+        </div>
+
+        <div className={styles.captionList} aria-label="Caption list">
+          {cues.length === 0 ? (
+            <div className={styles.emptyList}>
+              <p className={styles.emptyListTitle}>No captions yet</p>
+              <p className={styles.emptyListText}>Upload a clip and generate subtitles, or they’ll appear here after transcription.</p>
             </div>
-            <span className={`${styles.panelMeta} ${selection ? styles.panelMetaLive : ""}`}>
-              {selection ? "Ready" : "No media"}
-            </span>
-          </header>
-
-          <div className={styles.panelBody}>
-            <Dropzone hasSelection={Boolean(selection)} onSelect={handleSelect} />
-
-            {selection && (
-              <VideoPreview
-                selection={selection}
-                onRemove={handleRemove}
-                cues={cues}
-                captionSettings={captionSettings}
-                mediaRef={mediaRef}
-              />
-            )}
-
-            <fieldset className={styles.settings} disabled={busy}>
-              <legend className={styles.sectionTitle}>
-                <SlidersHorizontal size={13} aria-hidden="true" /> Subtitle setup
-              </legend>
-              <div className={styles.settingsGrid}>
-                <label className={styles.field}>
-                  <span>Language</span>
-                  <select value={languageCode} onChange={(event) => setLanguageCode(event.target.value as LanguageCode)}>
-                    {LANGUAGES.map((language) => (
-                      <option key={language.value} value={language.value}>{language.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>Output style</span>
-                  <select value={mode} onChange={(event) => setMode(event.target.value as TranscribeMode)}>
-                    {OUTPUT_STYLES.map((style) => (
-                      <option key={style.value} value={style.value}>{style.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>Words per chunk</span>
-                  <select value={wordsPerLine} onChange={(event) => setWordsPerLine(Number(event.target.value) as WordsPerLine)}>
-                    <option value={1}>1 — tight</option>
-                    <option value={2}>2 — punchy</option>
-                    <option value={3}>3 — balanced</option>
-                  </select>
-                </label>
-                <label className={`${styles.field} ${styles.fullField}`}>
-                  <span>Names / terms in this video <em>optional</em></span>
-                  <input
-                    type="text"
-                    value={keyterms}
-                    placeholder="e.g. Sarvam, New Delhi, Vistaar"
-                    onChange={(event) => setKeyterms(event.target.value)}
-                  />
-                </label>
-              </div>
-              <p className={styles.styleNote}>{activeStyleNote}</p>
-            </fieldset>
-
-            <fieldset className={styles.settings} disabled={!selection || busy}>
-              <legend className={styles.sectionTitle}>
-                <Captions size={13} aria-hidden="true" /> Preview style
-              </legend>
-              <div className={styles.settingsGrid}>
-                <label className={styles.field}>
-                  <span>Size — {captionSettings.fontSize}px</span>
-                  <input
-                    type="range"
-                    min={CAPTION_FONT_MIN}
-                    max={CAPTION_FONT_MAX}
-                    value={captionSettings.fontSize}
-                    onChange={(event) => setCaptionSettings((current) => ({ ...current, fontSize: Number(event.target.value) }))}
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span>Position</span>
-                  <select
-                    value={captionSettings.position}
-                    onChange={(event) => setCaptionSettings((current) => ({ ...current, position: event.target.value as CaptionPosition }))}
-                  >
-                    {CAPTION_POSITION_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>Caption font</span>
-                  <select
-                    value={captionSettings.font}
-                    onChange={(event) => setCaptionSettings((current) => ({ ...current, font: event.target.value as CaptionFont }))}
-                  >
-                    {CAPTION_FONT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>Caption style</span>
-                  <select
-                    value={captionSettings.captionStyle}
-                    onChange={(event) => {
-                      const captionStyle = event.target.value as CaptionSettings["captionStyle"];
-                      const preset = getCaptionStylePreset(captionStyle);
-                      setCaptionSettings((current) => ({
-                        ...current,
-                        captionStyle,
-                        wordHighlight: true,
-                        highlightColor: preset.highlightColor,
-                        ...(preset.position ? { position: preset.position } : {}),
-                        ...(preset.font ? { font: preset.font } : {}),
-                        ...(preset.fontSize ? { fontSize: Math.max(current.fontSize, preset.fontSize) } : {}),
-                        ...(preset.animation ? { animation: preset.animation } : {}),
-                      }));
-                      if (preset.mode === "hormozi" || preset.mode === "mrbeast") setWordsPerLine(2);
-                    }}
-                  >
-                    {Array.from(new Set(CAPTION_STYLE_OPTIONS.map((o) => o.group))).map((group) => (
-                      <optgroup key={group} label={group}>
-                        {CAPTION_STYLE_OPTIONS.filter((o) => o.group === group).map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>Animation</span>
-                  <select
-                    value={captionSettings.animation}
-                    onChange={(event) =>
-                      setCaptionSettings((current) => ({ ...current, animation: event.target.value as CaptionAnimation }))
-                    }
-                  >
-                    {CAPTION_ANIMATION_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>Karaoke highlight</span>
-                  <input
-                    type="checkbox"
-                    checked={captionSettings.wordHighlight}
-                    onChange={(event) => setCaptionSettings((current) => ({ ...current, wordHighlight: event.target.checked }))}
-                  />
-                </label>
-              </div>
-              <p className={styles.styleNote}>
-                Latin typefaces fall back to Noto Sans for Telugu and other Indic scripts.
-              </p>
-            </fieldset>
-
-            <div className={styles.generateRow}>
-              <button
-                type="button"
-                className={styles.generateButton}
-                onClick={() => void handleGenerate()}
-                disabled={!selection || busy}
-              >
-                {busy ? <Loader2 size={15} className={styles.spin} /> : <Sparkles size={15} />}
-                {busy ? progressLabel : "Generate Subtitles"}
-              </button>
-              {busy && (
-                <button type="button" className={styles.cancelButton} onClick={() => abortRef.current?.abort()}>
-                  Cancel
+          ) : (
+            cues.map((cue, index) => (
+              <div key={cue.id} className={`${styles.captionRow} ${activeCueId === cue.id ? styles.captionRowActive : ""}`}>
+                <button type="button" className={styles.captionTime} onClick={() => handleSelectCue(cue.id)} aria-label={`Play cue ${index + 1}`}>
+                  {cue.start.toFixed(2)}s
                 </button>
-              )}
-            </div>
-
-            {(error || chunkStatuses.length > 0) && (
-              <div className={styles.progressBox} aria-live="polite">
-                <p className={styles.progressLabel}>{progressLabel}</p>
-                {error && (
-                  <p className={styles.errorBox} role="alert"><AlertCircle size={14} /> {error}</p>
-                )}
-                {chunkStatuses.map((chunk) => (
-                  <div key={chunk.chunkIndex} className={styles.chunkRow}>
-                    <span className={styles.chunkNumber}>#{chunk.chunkIndex + 1}</span>
-                    <span className={styles.chunkTime}>
-                      {chunk.startSec.toFixed(1)}s · {chunk.durationSec.toFixed(1)}s
-                    </span>
-                    <span className={`${styles.chunkStatus} ${styles[`status_${chunk.status}`]}`}>
-                      {chunk.status === "running" ? <Loader2 size={12} className={styles.spin} /> : null}
-                      {chunk.status === "done" ? <Check size={12} /> : null}
-                      {chunk.status === "error" ? <AlertCircle size={12} /> : null}
-                      {chunk.status}
-                    </span>
-                    {chunk.status === "error" && (
-                      <button type="button" className={styles.retryButton} onClick={() => void handleRetryChunk(chunk.chunkIndex)}>
-                        <RotateCcw size={12} /> Retry this part
-                      </button>
-                    )}
-                    {chunk.error && chunk.status === "error" && (
-                      <span className={styles.chunkError}>{chunk.error}</span>
-                    )}
-                  </div>
-                ))}
+                <textarea
+                  className={styles.captionTextInput}
+                  rows={2}
+                  value={cue.text}
+                  aria-label={`Caption ${index + 1} text`}
+                  onChange={(event) => handleEdit(cue.id, { text: event.target.value })}
+                />
               </div>
-            )}
-
-            {selection && (
-              <button
-                type="button"
-                className={styles.seekButton}
-                onClick={() => {
-                  if (!mediaRef.current) return;
-                  mediaRef.current.currentTime = 0;
-                  mediaRef.current.play().catch(() => undefined);
-                }}
-              >
-                <Play size={13} /> Preview from start
-              </button>
-            )}
-
-            <div className={styles.privacy}>
-              <ShieldCheck size={16} aria-hidden="true" />
-              <p>
-                <strong>Private by design.</strong> Your video never leaves this browser. Only short
-                16 kHz audio chunks are sent to Sarvam AI for transcription.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.panel} aria-labelledby="timeline-heading">
-          <header className={styles.panelHeader}>
-            <span className={styles.stepChip} aria-hidden="true">02</span>
-            <div className={styles.panelHeading}>
-              <h2 id="timeline-heading">Timeline</h2>
-              <p>Edit, retime and export</p>
-            </div>
-            <span className={styles.panelMeta}>{cues.length ? `${cues.length} cues` : "No cues yet"}</span>
-          </header>
-
-          <div className={styles.timelineBody}>
-            {cues.length === 0 ? (
-              <div className={styles.empty}>
-                <div className={styles.skeleton} aria-hidden="true">
-                  {[0, 1, 2].map((row) => (
-                    <div className={styles.skeletonRow} key={row}>
-                      <span className={styles.skeletonTime} />
-                      <span className={styles.skeletonLine} />
-                      <span className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-                    </div>
-                  ))}
-                </div>
-                <div className={styles.emptyCopy}>
-                  <span className={styles.emptyIcon} aria-hidden="true"><Captions size={20} /></span>
-                  <div>
-                    <h3>Your captions will land here</h3>
-                    <p>
-                      Generate a first pass, then split, merge and nudge every line. The caption
-                      overlay updates as you type — no round trip to a server.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Timeline
-                cues={cues}
-                activeCueId={activeCueId}
-                canUndo={history.past.length > 0}
-                canRedo={history.future.length > 0}
-                onSelect={handleSelectCue}
-                onEdit={handleEdit}
-                onSplit={handleSplit}
-                onMerge={handleMerge}
-                onDelete={handleDelete}
-                onNudge={handleNudge}
-                onMove={handleMove}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-              />
-            )}
-
-            <div className={styles.exportBar} id="export-bar">
-              <label className={styles.bomLabel}>
-                <input type="checkbox" checked={addBom} onChange={(event) => setAddBom(event.target.checked)} />
-                Add BOM (some Windows editors)
-              </label>
-              <button type="button" className={styles.exportButtonActive} disabled={!cues.length} onClick={() => handleExport("srt")}>
-                <FileDown size={13} /> SRT
-              </button>
-              <button type="button" className={styles.exportButtonActive} disabled={!cues.length} onClick={() => handleExport("vtt")}>
-                <FileDown size={13} /> VTT
-              </button>
-              <button type="button" className={styles.exportButtonActive} disabled={!cues.length} onClick={() => handleExport("ass")}>
-                <FileDown size={13} /> ASS
-              </button>
-              <button
-                type="button"
-                className={styles.exportButtonActive}
-                disabled={!cues.length || selection?.kind !== "video" || isExportingVideo}
-                onClick={() => void handleDownloadVideo()}
-              >
-                {isExportingVideo ? <Loader2 size={13} className={styles.spin} /> : <FileDown size={13} />}
-                {isExportingVideo ? `Exporting ${exportProgress}%` : "Download"}
-              </button>
-              <button type="button" className={styles.exportButtonActive} disabled={!cues.length} onClick={() => void handleCopy()}>
-                {copied ? <Check size={13} /> : <ClipboardCopy size={13} />}
-                {copied ? "Copied" : "Copy transcript"}
-              </button>
-            </div>
-          </div>
-        </section>
+            ))
+          )}
+        </div>
       </div>
 
-      <footer className={styles.footer}>
-        <span>Drop it. Transcribe it. Ship it.</span>
-        <span className={styles.footerLanguages}>
-          <span>Telugu</span><span className={styles.footerDot} />
-          <span>Hindi</span><span className={styles.footerDot} />
-          <span>Tamil</span><span className={styles.footerDot} />
-          <span>Kannada</span><span className={styles.footerDot} />
-          <span>Malayalam</span><span className={styles.footerDot} />
-          <span>English</span>
-        </span>
-      </footer>
-    </main>
+      <div className={styles.panelSection}>
+        <p className={styles.sectionTitle}><SlidersHorizontal size={13} aria-hidden="true" /> Language &amp; terms</p>
+        <label className={styles.field}>
+          <span>Language</span>
+          <select value={languageCode} onChange={(event) => setLanguageCode(event.target.value as LanguageCode)} disabled={busy}>
+            {LANGUAGES.map((language) => (
+              <option key={language.value} value={language.value}>{language.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>Output style</span>
+          <select value={mode} onChange={(event) => setMode(event.target.value as TranscribeMode)} disabled={busy}>
+            {OUTPUT_STYLES.map((style) => (
+              <option key={style.value} value={style.value}>{style.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>Names / terms <em>optional</em></span>
+          <input
+            type="text"
+            value={keyterms}
+            placeholder="e.g. Sarvam, New Delhi"
+            disabled={busy}
+            onChange={(event) => setKeyterms(event.target.value)}
+          />
+        </label>
+        <p className={styles.styleNote}>{activeStyleNote}</p>
+        <div className={styles.generateRow}>
+          <button type="button" className={styles.generateButton} onClick={() => void handleGenerate(false)} disabled={!selection || busy}>
+            {busy ? <Loader2 size={15} className={styles.spin} aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
+            {busy ? progressLabel : "Generate Subtitles"}
+          </button>
+          {busy && (
+            <button type="button" className={styles.secondaryButton} onClick={() => abortRef.current?.abort()}>Cancel</button>
+          )}
+        </div>
+        {(error || chunkStatuses.length > 0) && (
+          <div className={styles.progressBox} aria-live="polite">
+            <p className={styles.progressLabel}>{progressLabel}</p>
+            {busy && (
+              <div className={styles.progressTrack} aria-hidden="true">
+                <div
+                  className={styles.progressFill}
+                  style={{ width: `${progress ? Math.max(4, (progress.completedChunks / Math.max(1, progress.totalChunks)) * 100) : 18}%` }}
+                />
+              </div>
+            )}
+            {error && <p className={styles.errorBox} role="alert"><AlertCircle size={14} aria-hidden="true" /> {error}</p>}
+            {chunkStatuses.map((chunk) => (
+              <div key={chunk.chunkIndex} className={styles.chunkRow}>
+                <span className={styles.chunkNumber}>#{chunk.chunkIndex + 1}</span>
+                <span className={`${styles.chunkStatus} ${styles[`status_${chunk.status}`]}`}>{chunk.status}</span>
+                {chunk.status === "error" && (
+                  <button type="button" className={styles.retryButton} onClick={() => void handleRetryChunk(chunk.chunkIndex)}>
+                    <RotateCcw size={12} aria-hidden="true" /> Retry
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className={styles.privacy}>
+          <ShieldCheck size={15} aria-hidden="true" />
+          <p><strong>Private by design.</strong> Video stays local; only short 16 kHz audio chunks are sent for transcription.</p>
+        </div>
+      </div>
+    </>
   );
+
+  const stage = !selection ? (
+    <div className={styles.emptyStage}>
+      <div className={styles.emptyStageInner}>
+        <p className={styles.emptyStageEyebrow}><Sparkles size={12} aria-hidden="true" /> CaptionStudios</p>
+        <h2 className={styles.emptyStageTitle}>Drop a reel to start</h2>
+        <p className={styles.emptyStageText}>Upload a short video or audio clip. Your media stays on this device.</p>
+        <Dropzone hasSelection={false} onSelect={handleSelect} />
+      </div>
+    </div>
+  ) : (
+    <div className={styles.stageInner}>
+      <div className={styles.phoneWrap}>
+        <div className={styles.phone}>
+          <VideoPreview
+            selection={selection}
+            onRemove={handleRemove}
+            cues={cues}
+            captionSettings={captionSettings}
+            mediaRef={mediaRef}
+            onPlayStateChange={setIsPlaying}
+            onTimeUpdate={setPlayheadSec}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+﻿
+  const rightPanel = (
+    <>
+      <div className={styles.panelSection}>
+        <div className={styles.sectionHead}>
+          <div>
+            <p className={styles.sectionTitle}><Captions size={13} aria-hidden="true" /> Caption templates</p>
+            <p className={styles.sectionSub}>Pick a look, then fine-tune it.</p>
+          </div>
+        </div>
+        {(["Clean", "Pop"] as const).map((group) => (
+          <div key={group} className={styles.templateGroup}>
+            <p className={styles.templateGroupLabel}>{group}</p>
+            <div className={styles.templateGrid}>
+              {CAPTION_STYLE_PRESETS.filter((preset) => preset.group === group).map((preset) => (
+                <TemplateCard
+                  key={preset.id}
+                  preset={preset}
+                  selected={captionSettings.captionStyle === preset.id}
+                  onSelect={(captionStyle) => {
+                    const nextPreset = getCaptionStylePreset(captionStyle);
+                    setCaptionSettings((current) => ({
+                      ...current,
+                      captionStyle: nextPreset.id,
+                      wordHighlight: true,
+                      highlightColor: nextPreset.highlightColor,
+                      ...(nextPreset.position ? { position: nextPreset.position } : {}),
+                      ...(nextPreset.font ? { font: nextPreset.font } : {}),
+                      ...(nextPreset.fontSize ? { fontSize: Math.max(current.fontSize, nextPreset.fontSize) } : {}),
+                      ...(nextPreset.animation ? { animation: nextPreset.animation } : {}),
+                    }));
+                    if (nextPreset.mode === "hormozi" || nextPreset.mode === "mrbeast") setWordsPerLine(2);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className={styles.panelSection}>
+        <p className={styles.sectionTitle}><SlidersHorizontal size={13} aria-hidden="true" /> Fine tune</p>
+        <label className={styles.field}>
+          <span>Size — {captionSettings.fontSize}px</span>
+          <input type="range" min={CAPTION_FONT_MIN} max={CAPTION_FONT_MAX} value={captionSettings.fontSize}
+            onChange={(event) => setCaptionSettings((current) => ({ ...current, fontSize: Number(event.target.value) }))} />
+        </label>
+        <label className={styles.field}>
+          <span>Position</span>
+          <select value={captionSettings.position} onChange={(event) => setCaptionSettings((current) => ({ ...current, position: event.target.value as CaptionPosition }))}>
+            {CAPTION_POSITION_OPTIONS.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>Caption font</span>
+          <select value={captionSettings.font} onChange={(event) => setCaptionSettings((current) => ({ ...current, font: event.target.value as CaptionFont }))}>
+            {CAPTION_FONT_OPTIONS.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>Animation</span>
+          <select value={captionSettings.animation} onChange={(event) => setCaptionSettings((current) => ({ ...current, animation: event.target.value as CaptionAnimation }))}>
+            {CAPTION_ANIMATION_OPTIONS.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>Active word color</span>
+          <input type="color" value={captionSettings.highlightColor} onChange={(event) => setCaptionSettings((current) => ({ ...current, highlightColor: event.target.value }))} />
+        </label>
+        <label className={styles.checkField}>
+          <input type="checkbox" checked={captionSettings.wordHighlight} onChange={(event) => setCaptionSettings((current) => ({ ...current, wordHighlight: event.target.checked }))} />
+          <span>Highlight active word</span>
+        </label>
+        <p className={styles.styleNote}>Styles apply instantly to preview and export.</p>
+      </div>
+
+      <div className={styles.panelSection}>
+        <div className={styles.sectionHead}>
+          <div>
+            <p className={styles.sectionTitle}>Fonts</p>
+            <p className={styles.sectionSub}>Available caption fonts.</p>
+          </div>
+        </div>
+        <div className={styles.fontList}>
+          {CAPTION_FONT_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`${styles.fontChip} ${captionSettings.font === option.value ? styles.fontChipActive : ""}`}
+              onClick={() => setCaptionSettings((current) => ({ ...current, font: option.value as CaptionFont }))}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+    </>
+  );
+
+  const bottomPanel = (
+    <div className={styles.timelineShell}>
+      <div className={styles.timelineBody}>
+        {!selection && cues.length === 0 ? (
+          <div className={styles.emptyTimeline}>Upload a clip to see the timeline.</div>
+        ) : (
+          <Timeline
+            cues={cues}
+            activeCueId={activeCueId}
+            currentTime={playheadSec}
+            durationSec={selection?.durationSec ?? (cues[cues.length - 1]?.end ?? 0)}
+            waveformPeaks={waveformPeaks}
+            canUndo={history.past.length > 0}
+            canRedo={history.future.length > 0}
+            onSelect={handleSelectCue}
+            onEdit={handleEdit}
+            onSplit={handleSplit}
+            onSplitAtPlayhead={handleSplitAtPlayhead}
+            onMerge={handleMerge}
+            onDelete={handleDelete}
+            onNudge={handleNudge}
+            onMove={handleMove}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onSeek={handleSeek}
+            onAddCue={handleAddCue}
+            isPlaying={isPlaying}
+            onPlayPause={handlePlayPause}
+          />
+        )}
+      </div>
+    </div>
+  );
+
+  return <EditorShell topBar={topBar} leftPanel={leftPanel} stage={stage} rightPanel={rightPanel} bottomPanel={bottomPanel} />;
+}
+
+export default function Home() {
+  const mounted = useSyncExternalStore(subscribeNoop, getMountedClient, getMountedServer);
+  if (!mounted) return <StudioLoadingShell />;
+  return <StudioApp />;
 }

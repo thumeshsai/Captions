@@ -1,217 +1,245 @@
 .timeline {
+  --panel-bg: #141414;
+  --panel-border: rgba(255,255,255,0.08);
+  --accent: #f4a623;
+  --ruler-h: 22px;
+  --caption-track-h: 72px;
+  --waveform-h: 64px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   min-height: 0;
+  background: var(--panel-bg);
 }
 
-.timelineToolbar {
+.toolbar {
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--panel-border);
+  background: #161616;
 }
 
-.toolbarLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.toolbarActions {
-  display: flex;
-  gap: 6px;
-}
-
-.toolbarActions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--panel-inset);
-  color: var(--text-soft);
-  font-size: 11.5px;
-}
-
-.toolbarActions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cueList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 520px;
-  overflow-y: auto;
-  padding-right: 3px;
-}
-
-.cueRow {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--white);
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.cueRow:hover {
-  border-color: var(--border-strong);
-}
-
-.cueRow.active {
-  border-color: rgba(28, 31, 28, 0.2);
-  background: var(--accent-soft);
-}
-
-.cueRow.active .cueNumber {
-  color: var(--ink);
-}
-
-.cueRow.invalid {
-  border-color: rgba(239, 68, 68, 0.55);
-}
-
-.rowTop {
+.toolbarLeft,
+.toolbarRight {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  min-width: 0;
 }
 
-.playButton {
-  display: grid;
+.toolbarLeft { flex: 1 1 auto; flex-wrap: wrap; }
+.toolbarRight { flex: 0 0 auto; margin-left: auto; }
+
+.playBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 0;
+  background: #ffffff;
+  color: #111111;
+  display: inline-grid;
   place-items: center;
+  cursor: pointer;
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel-inset);
-  color: var(--accent-bright);
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
+.playBtn:hover { background: #f2f2f2; }
+.playBtn:active { transform: scale(0.97); }
 
-.playButton:hover {
-  border-color: var(--border-strong);
-  background: var(--accent-soft);
-}
-
-.cueNumber {
-  flex: 0 0 auto;
-  color: var(--accent-bright);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.timeInputs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.timeInputs input {
-  width: 68px;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel-inset);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.timeInputs input[aria-invalid="true"] {
-  border-color: var(--red);
-}
-
-.rowActions {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: auto;
-}
-
-.rowActions button {
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-}
-
-.rowActions button:hover:not(:disabled) {
-  border-color: var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-}
-
-.rowActions button:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.rowActions .danger:hover:not(:disabled) {
-  border-color: rgba(239, 68, 68, 0.3);
-  color: var(--red);
-}
-
-.cueRow textarea {
-  width: 100%;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-inset);
-  color: var(--text);
-  font-family: var(--font-caption);
-  font-size: 13px;
-  line-height: 1.4;
-  resize: vertical;
-}
-
-.cueRow textarea:focus {
-  border-color: rgba(28, 31, 28, 0.35);
-  outline: none;
-}
-
-.cueRow textarea::selection {
-  background: var(--lime-accent);
-  color: var(--ink);
-}
-
-.errorText {
-  margin-top: 6px;
-  color: var(--red);
-  font-size: 11px;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+.timeReadout {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255,255,255,0.72);
   white-space: nowrap;
+  min-width: 108px;
+}
+.timeCurrent { color: rgba(255,255,255,0.92); }
+.timeSep { color: rgba(255,255,255,0.35); margin: 0 2px; }
+.timeTotal { color: rgba(255,255,255,0.55); }
+
+.sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(255,255,255,0.1);
+  flex: 0 0 auto;
+  margin: 0 4px;
 }
 
-@media (max-width: 620px) {
-  .rowTop {
-    flex-wrap: wrap;
-  }
+.toolBtn,
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.04);
+  color: rgba(255,255,255,0.86);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.iconBtn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.toolBtn:hover:not(:disabled),
+.iconBtn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.18);
+}
+.toolBtn:disabled,
+.iconBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.iconBtnActive {
+  border-color: rgba(244,192,78,0.75);
+  color: #f4a623;
+  background: rgba(244,192,78,0.08);
+}
+.btnLabel { display: inline; }
 
-  .rowActions {
-    flex-basis: 100%;
-    margin-left: 0;
-    justify-content: flex-end;
-  }
+.playBtn:focus-visible,
+.toolBtn:focus-visible,
+.iconBtn:focus-visible,
+.zoomSlider:focus-visible {
+  outline: 2px solid rgba(244,192,78,0.9);
+  outline-offset: 2px;
+}
+
+.zoomGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.zoomSlider {
+  width: 100px;
+  accent-color: #f4a623;
+  cursor: pointer;
+}
+
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 11px;
+  color: rgba(255,255,255,0.62);
+  background: #121212;
+}
+.shortcuts kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.82);
+  margin-right: 4px;
+}
+
+.scrollArea {
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 0;
+  background: #141414;
+}
+
+.canvas {
+  position: relative;
+  min-width: 100%;
+}
+
+
+.track {
+  position: relative;
+  height: var(--caption-track-h);
+  background: #141414;
+  border-bottom: 1px solid var(--panel-border);
+  cursor: pointer;
+}
+
+.cueBlock {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  min-width: 28px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: #1f1f1f;
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.cueBlock:hover {
+  border-color: rgba(255,255,255,0.24);
+  background: #252525;
+}
+.cueBlockSelected {
+  border: 1.5px solid #ffffff;
+  background: #2a2a2a;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.cueBlockCurrent {
+  border-color: rgba(255,255,255,0.38);
+}
+.cueBlockSelected.cueBlockCurrent {
+  border-color: #ffffff;
+}
+.cueBlockText {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+  color: rgba(255,255,255,0.94);
+  word-break: break-word;
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+.playheadHead {
+  position: absolute;
+  top: 2px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+.playheadLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: #ffffff;
+}
+
+
+@media (max-width: 900px) {
+  .btnLabel { display: none; }
+  .toolBtn { padding: 0 9px; }
+  .timeReadout { min-width: 96px; font-size: 11px; }
+  .zoomSlider { width: 72px; }
 }
