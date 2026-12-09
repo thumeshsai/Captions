@@ -1,10 +1,15 @@
+
 .overlay {
   position: absolute;
-  inset-inline: 8%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   z-index: 2;
-  display: flex;
-  justify-content: center;
+  display: block;
   pointer-events: none;
+  background: transparent;
   font-family: var(--font-caption);
   font-weight: 500;
   line-height: 1.4;
@@ -13,6 +18,19 @@
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
   --caption-size: 24;
   font-size: clamp(14px, calc(var(--caption-size) * 0.22cqw), 72px);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
 }
 
 .overlay:lang(te),
@@ -24,17 +42,13 @@
   line-height: 1.45;
 }
 
-.bottom {
-  bottom: 7%;
-}
-
-.middle {
-  top: 50%;
-  transform: translateY(-50%);
-}
-
+.bottom,
+.middle,
 .top {
-  top: 7%;
+  inset: 0;
+  top: 0;
+  bottom: 0;
+  transform: none;
 }
 
 .caption {
@@ -86,13 +100,13 @@
 .wordActive {
   background: transparent;
   color: var(--karaoke-highlight, #fff);
-  /* Pop with transform: it does not change the word's width, so the caption
-     no longer shifts sideways each time the highlight moves. */
   transform: scale(1.06);
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.9),
     0 2px 8px rgba(0, 0, 0, 0.7);
-}.hormozi .caption {
+}
+
+.hormozi .caption {
   padding: 0;
   border: 0;
   background: transparent;
@@ -131,7 +145,7 @@
   60% { transform: scale(1.04); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
-.hormozi.middle, .mrbeast.middle { top: 56%; transform: translateY(-50%); }
+
 .karaoke .wordActive {
   background: var(--karaoke-highlight, #fff);
   color: var(--caption-active-text, #0b0b12);
@@ -140,7 +154,7 @@
   border-radius: 0.18em;
 }
 
-/* MrBeast - chunky uppercase, thick outline, active word gets box */
+/* MrBeast */
 .mrbeast .caption {
   padding: 0;
   background: transparent;
@@ -150,6 +164,7 @@
   letter-spacing: 0;
   text-shadow: none;
 }
+
 .mrbeast .word {
   color: #fff;
   font-weight: 900;
@@ -157,6 +172,7 @@
   paint-order: stroke fill;
   text-shadow: 0 4px 10px rgba(0,0,0,0.5);
 }
+
 .mrbeast .wordActive {
   background: var(--karaoke-highlight, #00FF4C);
   color: #000;
@@ -166,11 +182,12 @@
   transform: scale(1.04);
 }
 
-/* Neon - glow on active word */
+/* Neon */
 .neon .caption {
   background: transparent;
   text-shadow: 0 2px 10px rgba(0,0,0,0.8);
 }
+
 .neon .wordActive {
   color: var(--karaoke-highlight, #22D3EE);
   background: transparent;
@@ -181,13 +198,14 @@
   transform: scale(1.05);
 }
 
-/* Boxed - high contrast background behind caption */
+/* Boxed */
 .boxed .caption {
   background: var(--caption-bg, rgba(0, 0, 0, 0.72));
   padding: 8px 14px;
   border-radius: 10px;
   backdrop-filter: blur(2px);
 }
+
 .boxed .wordActive {
   color: var(--caption-active-text, var(--karaoke-highlight, #FACC15));
   background: transparent;
@@ -201,6 +219,7 @@
   text-stroke: 1.5px var(--caption-stroke, #000);
   text-shadow: 0 2px 8px rgba(0,0,0,0.4);
 }
+
 .outline .wordActive {
   color: var(--karaoke-highlight, #fff);
   -webkit-text-stroke: 1.5px var(--caption-stroke, #000);
@@ -217,7 +236,10 @@
 }
 
 /* Pill */
-.pill .caption { background: transparent; }
+.pill .caption {
+  background: transparent;
+}
+
 .pill .wordActive {
   background: var(--karaoke-highlight, #FACC15);
   color: var(--caption-active-text, #111);
@@ -226,7 +248,7 @@
   text-shadow: none;
 }
 
-/* Glow (softer than neon) */
+/* Glow */
 .glow .wordActive {
   color: var(--karaoke-highlight, #A78BFA);
   text-shadow:
@@ -244,6 +266,7 @@
   color: transparent;
   text-shadow: none;
 }
+
 .gradient .wordActive {
   filter: brightness(1.15);
   transform: scale(1.05);
@@ -251,43 +274,150 @@
 }
 
 /* Animations */
-.anim_pop_in .caption { animation: animPopIn 180ms cubic-bezier(.2,.8,.2,1); }
-@keyframes animPopIn { 0%{transform:scale(.7);opacity:0} 70%{transform:scale(1.05);opacity:1} 100%{transform:scale(1);opacity:1} }
-.anim_bounce .caption { animation: animBounce 320ms cubic-bezier(.2,.8,.2,1); }
-@keyframes animBounce { 0%{transform:translateY(18px) scale(.96);opacity:0} 60%{transform:translateY(-4px) scale(1.02);opacity:1} 100%{transform:translateY(0) scale(1);opacity:1} }
-.anim_slide_up .caption { animation: animSlideUp 220ms ease-out; }
-@keyframes animSlideUp { from{transform:translateY(16px);opacity:0} to{transform:translateY(0);opacity:1} }
-.anim_slide_down .caption { animation: animSlideDown 220ms ease-out; }
-@keyframes animSlideDown { from{transform:translateY(-16px);opacity:0} to{transform:translateY(0);opacity:1} }
-.anim_fade .caption { animation: animFade 220ms ease-out; }
-@keyframes animFade { from{opacity:0} to{opacity:1} }
-.anim_elastic .caption { animation: animElastic 420ms cubic-bezier(.2,1.2,.3,1); }
-@keyframes animElastic { 0%{transform:scale(.75);opacity:0} 60%{transform:scale(1.08);opacity:1} 100%{transform:scale(1);opacity:1} }
-.anim_blur_in .caption { animation: animBlurIn 260ms ease-out; }
-@keyframes animBlurIn { from{filter:blur(8px);opacity:0;transform:scale(.98)} to{filter:blur(0);opacity:1;transform:scale(1)} }
-.anim_scale_in .caption { animation: animScaleIn 180ms ease-out; }
-@keyframes animScaleIn { from{transform:scale(.85);opacity:0} to{transform:scale(1);opacity:1} }
-.anim_glitch .caption { animation: animGlitch 220ms steps(2,end); }
-@keyframes animGlitch { 0%{transform:translate(0,0);text-shadow:2px 0 #ff004c,-2px 0 #00e5ff} 25%{transform:translate(-2px,1px)} 50%{transform:translate(2px,-1px);text-shadow:-2px 0 #ff004c,2px 0 #00e5ff} 75%{transform:translate(-1px,0)} 100%{transform:translate(0,0);text-shadow:none} }
-.anim_neon_glow .wordActive { text-shadow:0 0 8px var(--karaoke-highlight,#22D3EE),0 0 20px var(--karaoke-highlight,#22D3EE),0 2px 8px rgba(0,0,0,.8); }
-.anim_karaoke_sweep .wordActive { background: #ffffff; color:#111111; text-shadow:none; border-radius:.18em; padding:0.02em .14em; }
-.anim_word_highlight .wordActive { color: var(--karaoke-highlight,#FACC15); }
-.anim_highlight_box .wordActive { background: var(--karaoke-highlight,#FACC15); color: var(--caption-active-text,#111); padding:0 .12em; border-radius:.15em; text-shadow:none; }
-.anim_typewriter .caption { animation: animFade 120ms ease-out; }
-.anim_static .caption { animation: none !important; }
-.anim_none .caption { animation: none; }
-.anim_text_3d .word, .anim_text_3d .caption { text-shadow: 0 1px 0 #999, 0 2px 0 #888, 0 3px 0 #777, 0 4px 8px rgba(0,0,0,.5); }
-.anim_text_3d .wordActive { color: var(--karaoke-highlight,#FFD500); transform: translateY(-1px) scale(1.03); }
+.anim_pop_in .caption {
+  animation: animPopIn 180ms cubic-bezier(.2,.8,.2,1);
+}
+
+@keyframes animPopIn {
+  0% { transform:scale(.7);opacity:0 }
+  70% { transform:scale(1.05);opacity:1 }
+  100% { transform:scale(1);opacity:1 }
+}
+
+.anim_bounce .caption {
+  animation: animBounce 320ms cubic-bezier(.2,.8,.2,1);
+}
+
+@keyframes animBounce {
+  0% { transform:translateY(18px) scale(.96);opacity:0 }
+  60% { transform:translateY(-4px) scale(1.02);opacity:1 }
+  100% { transform:translateY(0) scale(1);opacity:1 }
+}
+
+.anim_slide_up .caption {
+  animation: animSlideUp 220ms ease-out;
+}
+
+@keyframes animSlideUp {
+  from { transform:translateY(16px);opacity:0 }
+  to { transform:translateY(0);opacity:1 }
+}
+
+.anim_slide_down .caption {
+  animation: animSlideDown 220ms ease-out;
+}
+
+@keyframes animSlideDown {
+  from { transform:translateY(-16px);opacity:0 }
+  to { transform:translateY(0);opacity:1 }
+}
+
+.anim_fade .caption {
+  animation: animFade 220ms ease-out;
+}
+
+@keyframes animFade {
+  from { opacity:0 }
+  to { opacity:1 }
+}
+
+.anim_elastic .caption {
+  animation: animElastic 420ms cubic-bezier(.2,1.2,.3,1);
+}
+
+@keyframes animElastic {
+  0% { transform:scale(.75);opacity:0 }
+  60% { transform:scale(1.08);opacity:1 }
+  100% { transform:scale(1);opacity:1 }
+}
+
+.anim_blur_in .caption {
+  animation: animBlurIn 260ms ease-out;
+}
+
+@keyframes animBlurIn {
+  from { filter:blur(8px);opacity:0;transform:scale(.98) }
+  to { filter:blur(0);opacity:1;transform:scale(1) }
+}
+
+.anim_scale_in .caption {
+  animation: animScaleIn 180ms ease-out;
+}
+
+@keyframes animScaleIn {
+  from { transform:scale(.85);opacity:0 }
+  to { transform:scale(1);opacity:1 }
+}
+
+.anim_glitch .caption {
+  animation: animGlitch 220ms steps(2,end);
+}
+
+@keyframes animGlitch {
+  0% { transform:translate(0,0);text-shadow:2px 0 #ff004c,-2px 0 #00e5ff }
+  25% { transform:translate(-2px,1px) }
+  50% { transform:translate(2px,-1px);text-shadow:-2px 0 #ff004c,2px 0 #00e5ff }
+  75% { transform:translate(-1px,0) }
+  100% { transform:translate(0,0);text-shadow:none }
+}
+
+.anim_neon_glow .wordActive {
+  text-shadow:0 0 8px var(--karaoke-highlight,#22D3EE),0 0 20px var(--karaoke-highlight,#22D3EE),0 2px 8px rgba(0,0,0,.8);
+}
+
+.anim_karaoke_sweep .wordActive {
+  background: #ffffff;
+  color:#111111;
+  text-shadow:none;
+  border-radius:.18em;
+  padding:0.02em .14em;
+}
+
+.anim_word_highlight .wordActive {
+  color: var(--karaoke-highlight,#FACC15);
+}
+
+.anim_highlight_box .wordActive {
+  background: var(--karaoke-highlight,#FACC15);
+  color: var(--caption-active-text,#111);
+  padding:0 .12em;
+  border-radius:.15em;
+  text-shadow:none;
+}
+
+.anim_typewriter .caption {
+  animation: animFade 120ms ease-out;
+}
+
+.anim_static .caption {
+  animation: none !important;
+}
+
+.anim_none .caption {
+  animation: none;
+}
+
+.anim_text_3d .word,
+.anim_text_3d .caption {
+  text-shadow: 0 1px 0 #999, 0 2px 0 #888, 0 3px 0 #777, 0 4px 8px rgba(0,0,0,.5);
+}
+
+.anim_text_3d .wordActive {
+  color: var(--karaoke-highlight,#FFD500);
+  transform: translateY(-1px) scale(1.03);
+}
+
 /* =========================================================
    Gold Designs (Aurum Collection)
    ========================================================= */
 
-/* 1. 24K Gold Foil - brushed metallic gold gradient lettering */
+/* 1. 24K Gold Foil */
 .gold_foil .caption {
   padding: 6px 14px;
   background: transparent;
   text-shadow: none;
 }
+
 .gold_foil .word {
   background: linear-gradient(
     135deg,
@@ -300,23 +430,22 @@
   color: transparent;
   filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.92));
 }
+
 .gold_foil .wordActive {
   filter: brightness(1.18) drop-shadow(0 2px 12px rgba(212, 175, 55, 0.45));
   transform: scale(1.06);
   text-shadow: none;
 }
 
-/* 2. Obsidian & Gold Frame - dark charcoal plate + hairline gold border */
+/* 2. Obsidian & Gold Frame */
 .gold_frame .caption {
   background: var(--caption-bg, rgba(11, 10, 8, 0.86));
-  border-top: 1px solid rgba(232, 200, 104, 0.75);
-  border-right: 1px solid rgba(232, 200, 104, 0.75);
-  border-bottom: 1px solid rgba(232, 200, 104, 0.75);
-  border-left: 1px solid rgba(232, 200, 104, 0.75);
+  border: 1px solid rgba(232, 200, 104, 0.75);
   padding: 8px 16px;
   border-radius: 8px;
   backdrop-filter: blur(6px);
 }
+
 .gold_frame .wordActive {
   color: var(--caption-active-text, var(--karaoke-highlight, #e8c868));
   background: transparent;
@@ -324,23 +453,23 @@
   transform: scale(1.04);
 }
 
-/* 3. Gilded Pop - upcoming words muted, active spoken word pops in 24K gold */
+/* 3. Gilded Pop */
 .gilded_pop .caption {
   background: var(--caption-bg, rgba(11, 10, 8, 0.58));
-  border-top: 1px solid rgba(232, 200, 104, 0.35);
-  border-right: 1px solid rgba(232, 200, 104, 0.35);
-  border-bottom: 1px solid rgba(232, 200, 104, 0.35);
-  border-left: 1px solid rgba(232, 200, 104, 0.35);
+  border: 1px solid rgba(232, 200, 104, 0.35);
   padding: 7px 14px;
   border-radius: 8px;
   backdrop-filter: blur(6px);
 }
+
 .gilded_pop .word {
   color: rgba(245, 242, 235, 0.45);
 }
+
 .gilded_pop .word[data-spoken="true"] {
   color: var(--caption-text, #f5f2eb);
 }
+
 .gilded_pop .wordActive {
   color: var(--karaoke-highlight, #e8c868);
   transform: scale(1.06);
@@ -349,7 +478,7 @@
     0 2px 10px rgba(0, 0, 0, 0.9);
 }
 
-/* 4. Champagne Rule - uppercase architectural lower-third with gold underline */
+/* 4. Champagne Rule */
 .champagne_rule .caption {
   background: var(--caption-bg, rgba(11, 10, 8, 0.78));
   border-top: 1px solid transparent;
@@ -362,15 +491,17 @@
   text-transform: uppercase;
   backdrop-filter: blur(6px);
 }
+
 .champagne_rule .wordActive {
   color: var(--karaoke-highlight, #e8c868);
   transform: scale(1.03);
 }
 
-/* 5. Gold Yellow - clean spoken-word gold illumination */
+/* 5. Gold Yellow */
 .gold_yellow .caption {
   background: transparent;
 }
+
 .gold_yellow .word[data-spoken="true"],
 .gold_yellow .wordActive {
   color: var(--karaoke-highlight, #e8c868);

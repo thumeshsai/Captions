@@ -95,7 +95,7 @@ export const CAPTION_STYLE_PRESET_IDS = CAPTION_STYLE_PRESETS.map((preset) => pr
 export const LEGACY_CAPTION_STYLE_ID_MAP: Record<string, string> = {
   classic: "pure-white",
   outline: "clean-outline",
-  underline: "clean-minimal",
+  underline: "champagne-ribbon",
   boxed: "clean-dark",
   "bold-punch": "foil-editorial",
   "pop-box": "obsidian-frame",

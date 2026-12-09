@@ -1,12 +1,12 @@
-﻿"use client";
+﻿
+"use client";
 
-import { useMemo, type CSSProperties } from "react";
-import { alignCueWords, findHighlightIndex } from "@/lib/subtitles/karaoke";
+import { useEffect, useMemo, useRef } from "react";
+import { renderCaptionFrame } from "@/lib/render/renderCaptionFrame";
 import type { Cue } from "@/lib/subtitles/types";
 import { findActiveCue } from "@/lib/timeline/edit";
 import {
   CAPTION_FONT_STACK,
-  getCaptionStylePreset,
   type CaptionSettings,
 } from "@/lib/timeline/types";
 import styles from "./CaptionOverlay.module.css";
@@ -15,151 +15,118 @@ type CaptionOverlayProps = {
   cues: Cue[];
   timeSec: number;
   settings: CaptionSettings;
-  onSeek?: (timeSec: number) => void;
 };
-
-
-
-const isSpaceToken = (token: string) => /^\s+$/.test(token);
-const INDIC_CHAR = /[\u0980-\u0DFF]/;
 
 export function CaptionOverlay({
   cues,
   timeSec,
   settings,
-  onSeek,
 }: CaptionOverlayProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const active = findActiveCue(cues, timeSec);
-  const words = useMemo(() => (active ? alignCueWords(active) : []), [active]);
-  const activeIndex =
-    active && settings.wordHighlight ? findHighlightIndex(words, timeSec) : null;
 
-  const preset = getCaptionStylePreset(settings.captionStyle);
+  const fontFamily = CAPTION_FONT_STACK[settings.font] ?? "sans-serif";
 
-  const tokens = useMemo(() => {
-    if (active) return active.text.split(/(\s+)/).filter(Boolean);
-    return [] as string[];
-  }, [active]);
+  // Resolve the actual font-family so canvas text matches the selected font.
+  const resolvedFontFamily = useMemo(() => {
+    if (typeof document === "undefined") return fontFamily;
 
-  const animation = settings.animation || preset.animation || "none";
-  const modeClass = (styles as Record<string, string>)[preset.mode] || "";
-  const animClass =
-    (styles as Record<string, string>)[`anim_${animation.replace(/-/g, "_")}`] || "";
-  const sampleForScript = (active?.text ?? "").trim();
-  const isIndic = INDIC_CHAR.test(sampleForScript);
+    const probe = document.createElement("span");
+    probe.style.position = "absolute";
+    probe.style.visibility = "hidden";
+    probe.style.fontFamily = fontFamily;
+    probe.textContent = "Aaఅఆ";
 
-  const style: CSSProperties & Record<string, string | number | undefined> = {
-    "--karaoke-highlight": preset.highlightColor || settings.highlightColor,
-    "--caption-text": preset.textColor || "#FFFFFF",
-    "--caption-active-text": preset.activeTextColor || "",
-    "--caption-bg": preset.captionBg || "transparent",
-    "--caption-stroke": preset.strokeColor || "rgba(0,0,0,0.9)",
-    "--caption-size": String(settings.fontSize),
-    fontFamily: CAPTION_FONT_STACK[settings.font],
-    fontWeight: preset.weight || undefined,
-    textTransform: preset.uppercase ? "uppercase" : undefined,
-  };
+    document.body.appendChild(probe);
 
-  // Match TemplateCard special previews
-  if (preset.id === "clean-outline") {
-    style["--caption-stroke"] = "transparent";
-    (style as CSSProperties).textShadow = "-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 2px 6px rgba(0,0,0,0.45)";
-  } else if (preset.id === "neon-pop") {
-    (style as CSSProperties).textShadow = `0 0 6px ${preset.highlightColor || "#7CFF6B"}, 0 0 14px ${preset.highlightColor || "#7CFF6B"}, 0 0 28px rgba(124,255,107,0.35)`;
-  } else if (preset.id === "gradient-pop") {
-    (style as CSSProperties).background = "linear-gradient(90deg, #ff4fd8, #7c5cff)";
-    (style as CSSProperties & { WebkitBackgroundClip?: string }).WebkitBackgroundClip = "text";
-    (style as CSSProperties).backgroundClip = "text";
-    (style as CSSProperties).color = "transparent";
-    style["--caption-text"] = "transparent";
-  } else if (preset.id === "obsidian-frame") {
-    style["--caption-border-color"] = preset.highlightColor || "#E8C868";
-  }
+    const resolved = getComputedStyle(probe).fontFamily;
+    probe.remove();
 
-  const overlayClassName = [
-    styles.overlay,
-    styles[settings.position],
-    modeClass,
-    animClass,
-    isIndic ? styles.indic : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    return resolved || fontFamily;
+  }, [fontFamily]);
 
-  if (!active) {
-    return (
-      <div
-        className={overlayClassName}
-        style={style}
-        data-animation={animation}
-        aria-live="polite"
-        aria-atomic="true"
-        lang={isIndic ? "te" : "en"}
-      />
-    );
-  }
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
-  const shouldPopCaption = preset.mode === "hormozi" || preset.mode === "mrbeast";
+    const parent = canvas.parentElement;
+    if (!parent) return;
+
+    const draw = () => {
+      const dpr =
+        typeof window !== "undefined"
+          ? Math.max(1, window.devicePixelRatio || 1)
+          : 1;
+
+      // Use layout dimensions instead of the transformed visual dimensions.
+      // This prevents double scaling in fullscreen mode.
+      const width = Math.max(1, parent.clientWidth);
+      const height = Math.max(1, parent.clientHeight);
+
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+
+      if (
+        canvas.width !== pixelWidth ||
+        canvas.height !== pixelHeight
+      ) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // Reset the drawing transform and clear the complete canvas.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw using CSS-pixel coordinates.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      renderCaptionFrame(
+        ctx,
+        active ?? null,
+        timeSec,
+        {
+          fontSize: settings.fontSize,
+          position: settings.position,
+          fontFamily: resolvedFontFamily,
+          captionStyleId: settings.captionStyle,
+          highlightColor: settings.highlightColor,
+          wordHighlight: settings.wordHighlight,
+          animation: settings.animation,
+        },
+        width,
+        height,
+      );
+    };
+
+    draw();
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(draw)
+        : null;
+
+    resizeObserver?.observe(parent);
+
+    return () => {
+      resizeObserver?.disconnect();
+    };
+  }, [active, timeSec, settings, resolvedFontFamily]);
+
+  if (!active) return null;
 
   return (
     <div
-      className={overlayClassName}
-      style={style}
-      data-animation={animation}
-      aria-live="polite"
-      aria-atomic="true"
-      lang={isIndic ? "te" : "en"}
+      className={`${styles.overlay} ${styles[settings.position] ?? ""}`}
+      aria-hidden="true"
     >
-      <span
-        className={`${styles.caption} ${shouldPopCaption ? styles.captionPop : ""}`}
-        key={active.id}
-      >
-        {tokens.map((token, tokenIndex) => {
-          if (isSpaceToken(token)) {
-            return (
-              <span className={styles.space} key={tokenIndex}>
-                {token}
-              </span>
-            );
-          }
-
-          const ordinal = tokens
-            .slice(0, tokenIndex)
-            .filter((part) => !isSpaceToken(part)).length;
-          const isActive = settings.wordHighlight && ordinal === activeIndex;
-          const isSpoken =
-            settings.wordHighlight &&
-            activeIndex !== null &&
-            ordinal < activeIndex;
-          const seekTime = words[ordinal]?.start;
-          const canSeek = Boolean(
-            typeof onSeek === "function" && Number.isFinite(seekTime)
-          );
-
-          return (
-            <span
-              key={tokenIndex}
-              data-spoken={isSpoken ? "true" : undefined}
-              className={`${styles.word} ${isActive ? styles.wordActive : ""}`}
-              role={canSeek ? "button" : undefined}
-              tabIndex={canSeek ? 0 : undefined}
-              onClick={canSeek ? () => onSeek?.(seekTime!) : undefined}
-              onKeyDown={
-                canSeek
-                  ? (event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        onSeek?.(seekTime!);
-                      }
-                    }
-                  : undefined
-              }
-            >
-              {token}
-            </span>
-          );
-        })}
-      </span>
+      <canvas
+        ref={canvasRef}
+        className={styles.canvas}
+      />
     </div>
   );
 }

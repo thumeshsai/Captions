@@ -1,6 +1,6 @@
 import type { Cue } from "./types";
-import { getCaptionStylePreset } from "@/lib/timeline/types";
-import { alignCueWords, findHighlightIndex } from "./karaoke";
+import { getCaptionStylePreset } from "../timeline/types";
+import { renderCaptionFrame } from "../render/renderCaptionFrame";
 
 function hoursPart(totalSeconds: number): number {
   return Math.floor(totalSeconds / 3600);
@@ -28,52 +28,32 @@ export function formatTimestamp(seconds: number, separator: "," | "." = ","): st
   return `${pad(hoursPart(safe))}:${pad(minutesPart(safe))}:${pad(secondsPart(safe))}${separator}${pad(millisPart(safe), 3)}`;
 }
 
+function normalizeCueTimes(cues: Cue[]): Cue[] {
+  const sorted = cues
+    .filter((c) => (c.text || "").trim().length > 0)
+    .slice()
+    .sort((a, b) => a.start - b.start);
+  const out: Cue[] = [];
+  for (const cue of sorted) {
+    const start = Math.max(0, cue.start);
+    const end = Math.max(start + 0.001, cue.end);
+    const prev = out[out.length - 1];
+    if (prev && start < prev.end) {
+      prev.end = Math.max(prev.start + 0.001, start);
+    }
+    out.push({ ...cue, start, end });
+  }
+  return out;
+}
+
 export function cuesToSrt(cues: Cue[]): string {
-  return cues
+  const items = normalizeCueTimes(cues);
+  return items
     .map((cue, i) => {
       const text = cue.text.trim() || " ";
       return `${i + 1}\n${formatTimestamp(cue.start, ",")} --> ${formatTimestamp(cue.end, ",")}\n${text}`;
     })
     .join("\n\n");
-}
-
-export function cuesToVtt(cues: Cue[]): string {
-  return `WEBVTT\n\n${cues
-    .map((cue) => `${formatTimestamp(cue.start, ".")} --> ${formatTimestamp(cue.end, ".")}\n${cue.text.trim() || " "}`)
-    .join("\n\n")}`;
-}
-
-function formatAssTimestamp(seconds: number): string {
-  const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = Math.floor(safe % 60);
-  const cs = Math.floor(Math.round((safe % 1) * 1000) / 10);
-  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
-}
-
-function escapeAssText(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/\{/g, "(").replace(/\}/g, ")").replace(/\n/g, "\\N");
-}
-
-export function cuesToAss(cues: Cue[]): string {
-  const head = `[Script Info]
-ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Cap,Arial,56,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,2,1,2,40,40,140,1
-
-[Events]
-Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text`;
-  const events = cues.map(
-    (cue) =>
-      `Dialogue: 0,${formatAssTimestamp(cue.start)},${formatAssTimestamp(cue.end)},Cap,,0,0,0,,${escapeAssText(cue.text.trim() || " ")}`,
-  );
-  return `${head}\n${events.join("\n")}`;
 }
 
 export function transcriptFromCues(cues: Cue[]): string {
@@ -97,17 +77,15 @@ export function toDownloadBaseName(name: string): string {
 
 export function downloadCueFile(
   cues: Cue[],
-  format: "srt" | "vtt" | "ass",
+  format: "srt",
   addBom = false,
   baseName = "subtitles",
 ): void {
   if (typeof document === "undefined") return;
 
-  const content = format === "srt" ? cuesToSrt(cues) : format === "vtt" ? cuesToVtt(cues) : cuesToAss(cues);
+  const content = cuesToSrt(cues);
   const prefix = addBom ? "\uFEFF" : "";
-  const type =
-    format === "srt" ? "application/x-subrip" : format === "vtt" ? "text/vtt" : "text/x-ssa";
-  const blob = new Blob([prefix + content], { type: `${type};charset=utf-8` });
+  const blob = new Blob([prefix + content], { type: "application/x-subrip;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -137,24 +115,39 @@ function pickSupportedRecorderMime(): string {
   return "";
 }
 
-export async function downloadVideoWithCaptions(
+export type VideoExportOptions = {
+  fontSize?: number;
+  position?: "top" | "middle" | "bottom";
+  captionStyle?: string;
+  highlightColor?: string;
+  wordHighlight?: boolean;
+  animation?: string;
+  fontFamily?: string;
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+};
+
+function exportScale(width: number, height: number): { width: number; height: number } {
+  const maxW = 1080;
+  if (width <= maxW) return { width: Math.round(width), height: Math.round(height) };
+  const scale = maxW / width;
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  return { width: w - (w % 2), height: h - (h % 2) };
+}
+
+async function downloadVideoWithCaptionsMediaRecorder(
   media: HTMLVideoElement,
   cues: Cue[],
   fileName: string,
-  options?: {
-    fontSize?: number;
-    position?: "top" | "middle" | "bottom";
-    captionStyle?: string;
-    highlightColor?: string;
-    fontFamily?: string;
-    onProgress?: (percent: number) => void;
-  },
+  options: VideoExportOptions = {},
 ): Promise<void> {
   if (typeof document === "undefined") return;
   if (typeof MediaRecorder === "undefined") throw new Error("Video export is not supported in this browser.");
 
-  const width = media.videoWidth || 1280;
-  const height = media.videoHeight || 720;
+  const srcW = media.videoWidth || 1280;
+  const srcH = media.videoHeight || 720;
+  const { width, height } = exportScale(srcW, srcH);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -163,7 +156,7 @@ export async function downloadVideoWithCaptions(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  const fps = 60;
+  const fps = 30;
   const videoStream = canvas.captureStream(fps);
   const mediaWithCapture = media as unknown as HTMLMediaElement & { captureStream?: () => MediaStream };
   const audioStream = typeof mediaWithCapture.captureStream === "function" ? mediaWithCapture.captureStream() : null;
@@ -175,8 +168,8 @@ export async function downloadVideoWithCaptions(
   const mimeType = pickSupportedRecorderMime();
   const chunks: Blob[] = [];
   const recorder = mimeType
-    ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 320_000 })
-    : new MediaRecorder(combinedStream, { videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 320_000 });
+    ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 256_000 })
+    : new MediaRecorder(combinedStream, { videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 256_000 });
 
   recorder.ondataavailable = (event) => {
     if (event.data && event.data.size > 0) chunks.push(event.data);
@@ -185,11 +178,12 @@ export async function downloadVideoWithCaptions(
   const wasPaused = media.paused;
   const prevTime = media.currentTime;
   const prevMuted = media.muted;
-  const preset = getCaptionStylePreset(options?.captionStyle ?? "standard");
-  const fontSize = options?.fontSize ?? 42;
-  const position = options?.position ?? "bottom";
-  const highlight = options?.highlightColor ?? preset.highlightColor;
-  const fontFamily = options?.fontFamily || "sans-serif";
+  const preset = getCaptionStylePreset(options.captionStyle ?? "standard");
+  const position = options.position ?? "bottom";
+  const highlight = options.highlightColor ?? preset.highlightColor;
+  const wordHighlight = options.wordHighlight ?? true;
+  const animation = options.animation ?? preset.animation ?? "none";
+  const fontFamily = options.fontFamily || "sans-serif";
   const activeCueAt = (t: number) => cues.find((c) => t >= c.start && t < c.end);
 
   const drawFrame = () => {
@@ -200,105 +194,15 @@ export async function downloadVideoWithCaptions(
     try { ctx.drawImage(media, 0, 0, width, height); } catch {}
 
     const cue = activeCueAt(media.currentTime);
-    if (!cue) return;
-    const upper = !!preset.uppercase || preset.mode === "hormozi" || preset.mode === "mrbeast";
-    const weight = preset.weight ?? (preset.mode === "hormozi" || preset.mode === "mrbeast" ? 800 : 600);
-    ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-
-    const words = alignCueWords(cue);
-    const activeIndex = findHighlightIndex(words, media.currentTime);
-    const tokens = (cue.text || "").split(/(\s+)/).filter(Boolean);
-    const wordTokens = tokens.filter((t) => !/^\s+$/.test(t));
-    const renderTokens = tokens.map((t) => (upper ? t.toUpperCase() : t));
-
-    const lineHeight = fontSize * 1.35;
-    let y = height - height * 0.1;
-    if (position === "top") y = height * 0.12;
-    if (position === "middle") y = height / 2;
-
-    const spaceW = ctx.measureText(" ").width;
-    const widths = renderTokens.map((t) => (/^\s+$/.test(t) ? spaceW : ctx.measureText(t).width));
-    const totalW = widths.reduce((a, b) => a + b, 0);
-    let x = width / 2 - totalW / 2;
-
-    if (preset.mode === "boxed" || preset.captionBg) {
-      const padX = fontSize * 0.6;
-      const padY = fontSize * 0.35;
-      ctx.fillStyle = preset.captionBg || "rgba(0,0,0,0.72)";
-      ctx.fillRect(x - padX, y - lineHeight / 2 - padY, totalW + padX * 2, lineHeight + padY * 2);
-    }
-
-    let wordOrdinal = -1;
-    renderTokens.forEach((token, i) => {
-      const raw = tokens[i];
-      const isSpace = /^\s+$/.test(raw);
-      if (isSpace) { x += widths[i]; return; }
-      wordOrdinal += 1;
-      const isActive = activeIndex === wordOrdinal;
-
-      ctx.save();
-      ctx.lineJoin = "round";
-      ctx.miterLimit = 2;
-
-      const baseText = preset.textColor || "#FFFFFF";
-      let fill: string | CanvasGradient = baseText;
-      const stroke = preset.strokeColor || "rgba(0,0,0,0.9)";
-      let strokeW = Math.max(4, fontSize * ((preset.mode === "hormozi" || preset.mode === "mrbeast") ? 0.16 : 0.12));
-      let shadowColor = "transparent";
-      let shadowBlur = 0;
-
-      if (preset.mode === "neon" || preset.mode === "glow" || preset.mode === "gradient") {
-        shadowColor = highlight;
-        shadowBlur = fontSize * (preset.mode === "neon" ? 0.45 : 0.28);
-      }
-
-      if (isActive) {
-        if (preset.mode === "karaoke" || (preset.mode as string) === "highlight-box" || preset.mode === "pill") {
-          // draw box behind active word
-          const padX = fontSize * 0.12;
-          const padY = fontSize * 0.08;
-          ctx.fillStyle = highlight;
-          const radius = preset.mode === "pill" ? fontSize * 0.35 : fontSize * 0.1;
-          const bx = x - padX, by = y - lineHeight / 2 + padY, bw = widths[i] + padX * 2, bh = lineHeight - padY * 2;
-          ctx.beginPath();
-          ctx.roundRect(bx, by, bw, bh, radius);
-          ctx.fill();
-          fill = preset.activeTextColor || "#111111";
-          strokeW = 0;
-        } else if (preset.mode === "mrbeast") {
-          const padX = fontSize * 0.12;
-          const padY = fontSize * 0.08;
-          ctx.fillStyle = highlight;
-          ctx.fillRect(x - padX, y - lineHeight / 2 + padY, widths[i] + padX * 2, lineHeight - padY * 2);
-          fill = preset.activeTextColor || "#000000";
-          strokeW = 0;
-        } else {
-          fill = preset.activeTextColor || highlight;
-        }
-      }
-
-      if (preset.mode === "gradient") {
-        const g = ctx.createLinearGradient(0, y - fontSize / 2, 0, y + fontSize / 2);
-        g.addColorStop(0, preset.textColor || "#FDBA74");
-        g.addColorStop(1, highlight);
-        fill = g;
-      }
-
-      ctx.shadowColor = shadowColor;
-      ctx.shadowBlur = shadowBlur;
-      ctx.lineWidth = strokeW;
-      ctx.strokeStyle = stroke;
-      if (strokeW > 0 && preset.mode !== "gradient") ctx.strokeText(token, x, y);
-      ctx.fillStyle = fill;
-      ctx.fillText(token, x, y);
-      ctx.restore();
-      x += widths[i];
-    });
-
-    // suppress unused var lint
-    void wordTokens;
+    renderCaptionFrame(ctx, cue ?? null, media.currentTime, {
+      fontSize: options.fontSize ?? 24,
+      position,
+      fontFamily,
+      captionStyleId: options.captionStyle ?? "standard",
+      highlightColor: highlight,
+      wordHighlight,
+      animation,
+    }, width, height);
   };
 
   const waitFor = (event: keyof HTMLMediaElementEventMap, timeoutMs = 5000) =>
@@ -325,59 +229,83 @@ export async function downloadVideoWithCaptions(
       let raf = 0;
       let interval = 0;
       let stopping = false;
-      const cleanup = () => {
-        cancelAnimationFrame(raf);
-        window.clearInterval(interval);
-        media.removeEventListener("ended", onEnded);
-        media.removeEventListener("error", onError);
-      };
-      const stop = () => {
+      let settled = false;
+      let cancelled = false;
+
+      const finishResolve = () => { if (settled) return; settled = true; resolve(); };
+      const finishReject = (err: Error) => { if (settled) return; settled = true; reject(err); };
+
+      const stop = (isCancel = false) => {
         if (stopping) return;
         stopping = true;
-        cleanup();
+        cancelled = cancelled || isCancel || !!options.signal?.aborted;
+        window.clearInterval(interval);
+        cancelAnimationFrame(raf);
+        media.removeEventListener("ended", onEnded);
         drawFrame();
-        if (recorder.state !== "inactive") {
-          try { recorder.requestData(); } catch {}
-          window.setTimeout(() => {
-            if (recorder.state !== "inactive") recorder.stop();
+        // Request final data then stop, giving MediaRecorder time to flush.
+        setTimeout(() => {
+          try {
+            if (recorder.state === "recording") {
+              try { recorder.requestData(); } catch { /* ignore */ }
+            }
+          } catch { /* ignore */ }
+          setTimeout(() => {
+            try { if (recorder.state !== "inactive") recorder.stop(); } catch (e) { finishReject(e instanceof Error ? e : new Error("Failed to stop recorder.")); }
           }, 250);
-        } else {
-          resolve();
-        }
+        }, 150);
       };
-      const onEnded = () => stop();
-      const onError = () => { cleanup(); if (recorder.state !== "inactive") recorder.stop(); reject(new Error("Media playback failed during export.")); };
-      recorder.onstop = () => { cleanup(); options?.onProgress?.(100); resolve(); };
-      recorder.onerror = () => { cleanup(); reject(new Error("Video export failed.")); };
+
+      const onEnded = () => stop(false);
       media.addEventListener("ended", onEnded);
-      media.addEventListener("error", onError);
+
       const tick = () => {
+        if (stopping) return;
+        if (options.signal?.aborted) {
+          cancelled = true;
+          stop(true);
+          finishReject(new Error("Export cancelled."));
+          return;
+        }
         drawFrame();
-        const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
-        if (duration > 0) options?.onProgress?.(Math.min(99, (media.currentTime / duration) * 100));
+        const dur = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
+        const progress = dur > 0 ? Math.min(99, (media.currentTime / dur) * 100) : 0;
+        options.onProgress?.(progress);
         raf = requestAnimationFrame(tick);
       };
+
+      recorder.onerror = () => finishReject(new Error("Video export failed."));
+      recorder.onstop = () => {
+        if (cancelled || options.signal?.aborted) {
+          finishResolve();
+          return;
+        }
+        options.onProgress?.(100);
+        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+        const ext = (recorder.mimeType || "").includes("mp4") ? "mp4" : "webm";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName.replace(/\.[^.]+$/, "") + `.captioned.${ext}`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        finishResolve();
+      };
+
       recorder.start(250);
-      drawFrame();
-      // Fallback draw in case rAF is throttled (background tab/minimized)
-      interval = window.setInterval(drawFrame, 1000 / fps);
-      void media.play().then(() => tick()).catch((err) => { cleanup(); if (recorder.state !== "inactive") recorder.stop(); reject(err instanceof Error ? err : new Error("Could not start video export playback.")); });
+      void media.play().then(() => { drawFrame(); interval = window.setInterval(drawFrame, 1000 / fps); tick(); }).catch((cause) => finishReject(cause instanceof Error ? cause : new Error("Could not start video playback for export.")));
     });
   } finally {
     restore();
-    if (!wasPaused) { try { await media.play(); } catch {} }
+    if (!wasPaused) { /* leave paused to avoid surprise */ }
   }
+}
 
-  if (!chunks.length) throw new Error("No video data was captured. Try again in a supported browser.");
-
-  const blob = new Blob(chunks, { type: mimeType || recorder.mimeType || "video/webm" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  const ext = (mimeType || recorder.mimeType || "video/webm").includes("mp4") ? "mp4" : "webm";
-  link.download = `${toDownloadBaseName(fileName)}.captions.${ext}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+export async function downloadVideoWithCaptions(
+  media: HTMLVideoElement,
+  cues: Cue[],
+  fileName: string,
+  options: VideoExportOptions = {},
+): Promise<void> {
+  await downloadVideoWithCaptionsMediaRecorder(media, cues, fileName, options);
 }

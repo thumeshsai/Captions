@@ -12,7 +12,7 @@ type TemplateCardProps = {
 };
 
 /* Sample words displayed in the template previews */
-const SAMPLE: [string, string] = ["chala", "easy"];
+const SAMPLE: [string, string] = ["Hello", "guys"];
 
 /* Templates that use an active-word preview */
 const HIGHLIGHT_IDS = new Set([

@@ -51,6 +51,10 @@ type VideoFrameElement = HTMLVideoElement & {
 
 const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75];
 
+/* The normal (non-fullscreen) frame size the caption overlay was designed for. */
+const BASE_FRAME_WIDTH = 180;
+const BASE_FRAME_HEIGHT = 320;
+
 function findActiveSubtitle(cues: SubtitleCue[], timeSec: number): SubtitleCue | null {
   for (let i = cues.length - 1; i >= 0; i--) {
     const cue = cues[i];
@@ -99,6 +103,7 @@ export function VideoPreview({
   const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [capScale, setCapScale] = useState(1);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -175,10 +180,42 @@ export function VideoPreview({
     };
   }, [resolvedRef, videoSrc]);
 
+  /* Keep the fullscreen icon in sync with the real browser state (covers Esc). */
   useEffect(() => {
-    const onFs = () => setIsFullscreen(document.fullscreenElement === frameRef.current);
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    const syncFs = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen((document.fullscreenElement ?? doc.webkitFullscreenElement) === containerRef.current);
+    };
+    document.addEventListener("fullscreenchange", syncFs);
+    document.addEventListener("webkitfullscreenchange", syncFs as EventListener);
+    syncFs();
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFs);
+      document.removeEventListener("webkitfullscreenchange", syncFs as EventListener);
+    };
+  }, []);
+
+  /* Esc also exits the iPhone fallback (fixed overlay), where the browser sends no fullscreen event. */
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isNativeFullscreen()) setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFullscreen]);
+
+  /* Scale the captions with the frame so they look the same in fullscreen. */
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const update = () => {
+      if (frame.clientWidth > 0) setCapScale(frame.clientWidth / BASE_FRAME_WIDTH);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(frame);
+    return () => ro.disconnect();
   }, []);
 
   function togglePlay() {
@@ -208,11 +245,27 @@ export function VideoPreview({
     setTimeSec(value);
   }
 
-  function toggleFullscreen() {
-    const frame = frameRef.current;
-    if (!frame) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void frame.requestFullscreen?.();
+  async function toggleFullscreen() {
+    const el = containerRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
+    if (!el) return;
+    const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> | void; webkitFullscreenElement?: Element | null };
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (doc.webkitFullscreenElement && doc.webkitExitFullscreen) {
+        await doc.webkitExitFullscreen();
+      } else if (isFullscreen) {
+        setIsFullscreen(false); // leaving the iPhone fallback
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen(); // fullscreen the whole player: video + captions + controls
+      } else if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen();
+      } else {
+        setIsFullscreen(true); // iPhone Safari fallback: fixed overlay
+      }
+    } catch {
+      /* the browser refused fullscreen */
+    }
   }
 
   const progress = duration > 0 ? Math.min(100, (timeSec / duration) * 100) : 0;
@@ -231,7 +284,10 @@ export function VideoPreview({
   };
 
   return (
-    <div className={styles.player} ref={containerRef}>
+    <div
+      className={`${styles.player} ${isFullscreen && !isNativeFullscreen() ? styles.fakeFs : ""}`}
+      ref={containerRef}
+    >
       <div className={styles.stage}>
         <div className={styles.frame} ref={frameRef}>
           {isVideo ? (
@@ -261,12 +317,20 @@ export function VideoPreview({
           )}
 
           {hasEditorCaptions ? (
-            <CaptionOverlay
-              cues={cues as Cue[]}
-              timeSec={timeSec}
-              settings={captionSettings as CaptionSettings}
-              onSeek={(seekTime) => seek(seekTime)}
-            />
+            <div
+              className={styles.captionScaler}
+              style={{
+                width: BASE_FRAME_WIDTH,
+                height: BASE_FRAME_HEIGHT,
+                transform: `scale(${capScale})`,
+              }}
+            >
+              <CaptionOverlay
+                cues={cues as Cue[]}
+                timeSec={timeSec}
+                settings={captionSettings as CaptionSettings}
+              />
+            </div>
           ) : activeSubtitle ? (
             <div className={styles.subtitleWrap} style={{ bottom: subtitleStyle?.bottom ?? "16%" }} aria-live="polite">
               <div className={styles.subtitle} style={subtitleBoxStyle}>{activeSubtitle.text}</div>
@@ -278,60 +342,62 @@ export function VideoPreview({
       </div>
 
       <div className={styles.controlsBar}>
-        <div className={styles.controlsLeft}>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            onClick={togglePlay}
-            aria-label={isPlaying ? "Pause" : "Play"}
-          >
-            {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-          </button>
-
-          <button
-            type="button"
-            className={styles.iconBtn}
-            onClick={toggleMute}
-            aria-label={muted ? "Unmute" : "Mute"}
-          >
-            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-          </button>
-
-          <span className={styles.time}>
-            {formatTime(timeSec)} / {formatTime(duration)}
-          </span>
-        </div>
-
-        <div className={styles.controlsCenter}>
-          <input
-            type="range"
-            className={styles.scrubber}
-            min={0}
-            max={duration || 0}
-            step="any"
-            value={Math.min(timeSec, duration || 0)}
-            onChange={(e) => seek(Number(e.target.value))}
-            style={{ "--progress": `${progress}%` } as CSSProperties}
-            aria-label="Seek"
-            disabled={!duration}
-          />
-        </div>
-
-        <div className={styles.controlsRight}>
-          <button type="button" className={styles.speedBtn} onClick={cycleSpeed} aria-label="Playback speed">
-            {rate}x
-          </button>
-
-          <button
-            type="button"
-            className={styles.iconBtn}
-            onClick={toggleFullscreen}
-            aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-          >
-            {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-          </button>
-        </div>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          onClick={togglePlay}
+          aria-label={isPlaying ? "Pause" : "Play"}
+        >
+          {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+        </button>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          onClick={toggleMute}
+          aria-label={muted ? "Unmute" : "Mute"}
+        >
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </button>
+        <input
+          type="range"
+          className={styles.scrubber}
+          min={0}
+          max={duration || 0}
+          step="any"
+          value={Math.min(timeSec, duration || 0)}
+          onChange={(e) => seek(Number(e.target.value))}
+          style={{ "--progress": `${progress}%` } as CSSProperties}
+          aria-label="Seek video"
+          disabled={!duration}
+        />
+        <span className={styles.time}>
+          {formatTime(timeSec)} / {formatTime(duration)}
+        </span>
+        <button
+          type="button"
+          className={styles.speedBtn}
+          onClick={cycleSpeed}
+          aria-label="Playback speed"
+        >
+          {rate}x
+        </button>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          onClick={() => void toggleFullscreen()}
+          aria-label="Toggle full screen"
+          title={isFullscreen ? "Exit full screen" : "Full screen"}
+        >
+          {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+        </button>
       </div>
     </div>
   );
+}
+
+/* True when the browser's real fullscreen is active (so the fixed-overlay fallback must not apply). */
+function isNativeFullscreen(): boolean {
+  if (typeof document === "undefined") return false;
+  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+  return (document.fullscreenElement ?? doc.webkitFullscreenElement) != null;
 }

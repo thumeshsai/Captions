@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   cuesToSrt,
-  cuesToVtt,
   formatTimestamp,
   toDownloadBaseName,
   transcriptFromCues,
@@ -14,9 +13,9 @@ const cues: Cue[] = [
 ];
 
 describe("formatTimestamp", () => {
-  it("formats SRT and VTT timestamps", () => {
+  it("formats SRT timestamps", () => {
     expect(formatTimestamp(1.23, ",")).toBe("00:00:01,230");
-    expect(formatTimestamp(62.005, ".")).toBe("00:01:02,005".replace(",", "."));
+    expect(formatTimestamp(62.005, ".")).toBe("00:01:02.005");
   });
 });
 
@@ -25,14 +24,6 @@ describe("cuesToSrt", () => {
     const srt = cuesToSrt(cues);
     expect(srt).toContain("1\n00:00:01,230 --> 00:00:02,500\nనమస్తే\nfriends");
     expect(srt).toContain("2\n00:01:02,005 --> 00:01:04,000\nHow are you?");
-  });
-});
-
-describe("cuesToVtt", () => {
-  it("generates WEBVTT header and dot decimal timestamps", () => {
-    const vtt = cuesToVtt(cues);
-    expect(vtt.startsWith("WEBVTT\n\n")).toBe(true);
-    expect(vtt).toContain("00:00:01.230 --> 00:00:02.500");
   });
 });
 

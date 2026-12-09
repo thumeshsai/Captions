@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -9,6 +9,7 @@ import {
   ClipboardCopy,
   FileDown,
   Loader2,
+  Pencil,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
@@ -127,6 +128,13 @@ async function clearMediaSelection(): Promise<void> {
 }
 
 
+type StyleCacheEntry = { items: TranscriptItem[]; cues: Cue[]; wordsPerLine: WordsPerLine };
+type StyleCache = Partial<Record<string, StyleCacheEntry>>;
+
+function styleCacheKey(fileName: string, languageCode: LanguageCode, mode: TranscribeMode): string {
+  return `${fileName}::${languageCode}::${mode}`;
+}
+
 type PersistedState = {
   languageCode: LanguageCode;
   mode: TranscribeMode;
@@ -137,6 +145,7 @@ type PersistedState = {
   cues: Cue[];
   transcriptItems: TranscriptItem[];
   transcriptMeta: { fileName: string; mode: TranscribeMode; languageCode: LanguageCode } | null;
+  styleCache?: StyleCache;
 };
 
 type HistoryState = {
@@ -238,6 +247,13 @@ const subscribeNoop = () => () => {};
 const getMountedClient = () => true;
 const getMountedServer = () => false;
 
+function formatTime(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
 function StudioLoadingShell() {
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0c0b0a', color: '#f5f1eb', fontFamily: 'sans-serif' }}>
@@ -271,7 +287,12 @@ function StudioApp() {
   const [copied, setCopied] = useState(false);
   const [isExportingVideo, setIsExportingVideo] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
-  const [activeCueId, setActiveCueId] = useState<string | null>(null);
+  const [editingCueId, setEditingCueId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState("");
+  const editCommitRef = useRef(false);
+  const editingDraftRef = useRef("");
+  const captionListRef = useRef<HTMLDivElement | null>(null);
+  const userScrollPauseUntilRef = useRef(0);
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
   const [playheadSec, setPlayheadSec] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -286,10 +307,22 @@ function StudioApp() {
 
   const cues = history.present;
   const [restoreReady] = useState(true);
+  const styleCacheRef = useRef<StyleCache>((initialSession?.styleCache as StyleCache | undefined) ?? {});
+  const [styleCacheKeys, setStyleCacheKeys] = useState<string[]>(() => Object.keys((initialSession?.styleCache as StyleCache | undefined) ?? {}));
+  const syncStyleCacheKeys = useCallback(() => {
+    setStyleCacheKeys(Object.keys(styleCacheRef.current));
+  }, []);
+  const activeCacheKey = selection ? styleCacheKey(selection.file.name, languageCode, mode) : '';
+  const activeStyleCached = Boolean(activeCacheKey && styleCacheKeys.includes(activeCacheKey));
 
   // Persist settings and timeline so refresh keeps the current state.
   useEffect(() => {
     try {
+      if (selection && lastItemsRef.current.length > 0) {
+        const key = styleCacheKey(selection.file.name, languageCode, mode);
+        styleCacheRef.current[key] = { items: lastItemsRef.current, cues, wordsPerLine };
+        syncStyleCacheKeys();
+      }
       const state: PersistedState = {
         languageCode,
         mode,
@@ -300,12 +333,13 @@ function StudioApp() {
         cues,
         transcriptItems: lastItemsRef.current,
         transcriptMeta,
+        styleCache: styleCacheRef.current,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Private mode or quota - ignore.
     }
-  }, [languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues, transcriptMeta]);
+  }, [languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues, transcriptMeta, selection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -377,10 +411,11 @@ function StudioApp() {
       setProgress(null);
       setPhase("idle");
       setError(null);
-      setActiveCueId(null);
       setHistory({ past: [], present: [], future: [] });
       lastItemsRef.current = [];
       setTranscriptMeta(null);
+      styleCacheRef.current = {};
+      syncStyleCacheKeys();
 
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       const url = URL.createObjectURL(file);
@@ -401,10 +436,11 @@ function StudioApp() {
     setProgress(null);
     setPhase("idle");
     setError(null);
-    setActiveCueId(null);
     setHistory({ past: [], present: [], future: [] });
     lastItemsRef.current = [];
     setTranscriptMeta(null);
+    styleCacheRef.current = {};
+      syncStyleCacheKeys();
     void clearMediaSelection();
   }, [releaseObjectUrl]);
 
@@ -417,8 +453,65 @@ function StudioApp() {
     });
   }, []);
 
+  const previewCues = useCallback((next: Cue[] | ((current: Cue[]) => Cue[])) => {
+    setHistory((current) => {
+      const value = typeof next === "function" ? next(current.present) : next;
+      return { ...current, present: value };
+    });
+  }, []);
+
+  const handleModeChange = useCallback((nextMode: TranscribeMode) => {
+    if (nextMode === mode) return;
+    // Save current style's result before switching.
+    if (selection && lastItemsRef.current.length > 0) {
+      const currentKey = styleCacheKey(selection.file.name, languageCode, mode);
+      styleCacheRef.current[currentKey] = { items: lastItemsRef.current, cues, wordsPerLine };
+      syncStyleCacheKeys();
+    }
+    setMode(nextMode);
+    setError(null);
+    if (!selection) return;
+    const nextKey = styleCacheKey(selection.file.name, languageCode, nextMode);
+    const cached = styleCacheRef.current[nextKey];
+    if (cached && cached.items.length > 0) {
+      lastItemsRef.current = cached.items;
+      setTranscriptMeta({ fileName: selection.file.name, mode: nextMode, languageCode });
+      const nextWordsPerLine = cached.wordsPerLine ?? wordsPerLine;
+      prevWordsPerLine.current = nextWordsPerLine;
+      setWordsPerLine(nextWordsPerLine);
+      const built = cached.cues.length > 0
+        ? cached.cues
+        : buildCues(cached.items, nextMode === "translate" ? "segment" : "word", { wordsPerLine: nextWordsPerLine });
+      commitCues(built);
+      setPhase("done");
+    } else {
+      // No cached result for this style yet.
+      lastItemsRef.current = [];
+      setTranscriptMeta({ fileName: selection.file.name, mode: nextMode, languageCode });
+      commitCues([]);
+      setPhase("idle");
+    }
+  }, [mode, selection, languageCode, cues, wordsPerLine, commitCues, syncStyleCacheKeys]);
+
   const handleGenerate = useCallback(async (force = false) => {
     if (!selection || busy) return;
+
+    const key = styleCacheKey(selection.file.name, languageCode, mode);
+    const cached = styleCacheRef.current[key];
+    if (!force && cached && cached.items.length > 0) {
+      lastItemsRef.current = cached.items;
+      setTranscriptMeta({ fileName: selection.file.name, mode, languageCode });
+      const nextWordsPerLine = cached.wordsPerLine ?? wordsPerLine;
+      prevWordsPerLine.current = nextWordsPerLine;
+      setWordsPerLine(nextWordsPerLine);
+      const built = cached.cues.length > 0
+        ? cached.cues
+        : buildCues(cached.items, mode === "translate" ? "segment" : "word", { wordsPerLine: nextWordsPerLine });
+      commitCues(built);
+      setPhase("done");
+      setError(null);
+      return;
+    }
 
     // Reuse existing transcription (no API call) when we already have it for this file/mode/language.
     const canReuse =
@@ -429,6 +522,8 @@ function StudioApp() {
       transcriptMeta?.languageCode === languageCode;
     if (canReuse) {
       const built = buildCues(lastItemsRef.current, mode === "translate" ? "segment" : "word", { wordsPerLine });
+      styleCacheRef.current[key] = { items: lastItemsRef.current, cues: built, wordsPerLine };
+      syncStyleCacheKeys();
       commitCues(built);
       setPhase("done");
       setError(null);
@@ -437,7 +532,6 @@ function StudioApp() {
 
     setError(null);
     setCopied(false);
-    setActiveCueId(null);
     setHistory({ past: [], present: [], future: [] });
     lastItemsRef.current = [];
     const controller = new AbortController();
@@ -475,6 +569,7 @@ function StudioApp() {
       setTranscriptMeta({ fileName: selection.file.name, mode, languageCode });
       const built = buildCues(result.items, mode === "translate" ? "segment" : "word", { wordsPerLine });
       commitCues(built);
+      styleCacheRef.current[styleCacheKey(selection.file.name, languageCode, mode)] = { items: result.items, cues: built, wordsPerLine };
       retryRef.current = result.retryChunk;
 
       const failed = result.chunks.filter((chunk) => chunk.status === "error").length;
@@ -499,13 +594,17 @@ function StudioApp() {
     if (latest) {
       const built = buildCues(latest.items, mode === "translate" ? "segment" : "word", { wordsPerLine });
       commitCues(built);
+      if (selection) {
+        styleCacheRef.current[styleCacheKey(selection.file.name, languageCode, mode)] = { items: latest.items, cues: built, wordsPerLine };
+        syncStyleCacheKeys();
+      }
       if (latest.failedChunks > 0) {
         setError(
           `${latest.failedChunks} part${latest.failedChunks === 1 ? "" : "s"} still need${latest.failedChunks === 1 ? "s" : ""} attention. Retry ${latest.failedChunks === 1 ? "it" : "them"} below.`,
         );
       }
     }
-  }, [mode, wordsPerLine, commitCues]);
+  }, [mode, wordsPerLine, commitCues, selection, languageCode]);
 
   const handleEdit = useCallback(
     (id: string, patch: Partial<Cue>) => {
@@ -516,13 +615,50 @@ function StudioApp() {
     [commitCues],
   );
 
+  const handleEditPreview = useCallback(
+    (id: string, patch: Partial<Cue>) => {
+      previewCues((current) =>
+        current.map((cue) => (cue.id === id ? applyCuePatch(cue, patch) : cue)),
+      );
+    },
+    [previewCues],
+  );
+
   const handleSelectCue = useCallback((id: string) => {
     const cue = cues.find((item) => item.id === id);
     if (!cue || !mediaRef.current) return;
+    mediaRef.current.pause();
     mediaRef.current.currentTime = cue.start;
-    mediaRef.current.play().catch(() => undefined);
-    setActiveCueId(id);
+    setPlayheadSec(cue.start);
   }, [cues]);
+
+  const beginEditCue = useCallback((cue: Cue) => {
+    // Save any other row being edited first.
+    if (editingCueId && editingCueId !== cue.id && !editCommitRef.current) {
+      handleEdit(editingCueId, { text: editingDraftRef.current });
+    }
+    editCommitRef.current = false;
+    mediaRef.current?.pause();
+    setEditingCueId(cue.id);
+    setEditingDraft(cue.text);
+    editingDraftRef.current = cue.text;
+  }, [editingCueId, handleEdit]);
+
+  const cancelEditCue = useCallback(() => {
+    editCommitRef.current = true;
+    setEditingCueId(null);
+    setEditingDraft("");
+    editingDraftRef.current = "";
+  }, []);
+
+  const saveEditCue = useCallback((id: string, text: string) => {
+    if (editCommitRef.current) return;
+    editCommitRef.current = true;
+    handleEdit(id, { text });
+    setEditingCueId(null);
+    setEditingDraft("");
+    editingDraftRef.current = "";
+  }, [handleEdit]);
 
   const handleSplit = useCallback((id: string) => commitCues((current) => splitCue(current, id)), [commitCues]);
   const handleMerge = useCallback((id: string) => commitCues((current) => mergeCueWithNext(current, id)), [commitCues]);
@@ -552,15 +688,23 @@ function StudioApp() {
     const end = start + 1.5;
     const id = `cue-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     commitCues((current) => [...current, { id, start, end, text: "New caption" }]);
-    setActiveCueId(id);
   }, [cues, commitCues, playheadSec]);
+
+  const activeCueId = useMemo(() => {
+    if (cues.length === 0) return null;
+    const t = playheadSec;
+    const match =
+      cues.find((cue) => t >= cue.start && t < cue.end) ??
+      (t >= cues[cues.length - 1].end ? cues[cues.length - 1] : undefined) ??
+      cues.find((cue) => t >= cue.start && t <= cue.end);
+    return match?.id ?? null;
+  }, [playheadSec, cues]);
 
   const handleSplitAtPlayhead = useCallback(() => {
     const t = mediaRef.current?.currentTime ?? playheadSec;
-    const target = cues.find((c) => c.id === activeCueId && t > c.start + 0.05 && t < c.end - 0.05)
-      ?? cues.find((c) => t > c.start + 0.05 && t < c.end - 0.05);
+    const target = cues.find((c) => t > c.start + 0.05 && t < c.end - 0.05);
     if (target) handleSplit(target.id);
-  }, [cues, activeCueId, handleSplit, playheadSec]);
+  }, [cues, handleSplit, playheadSec]);
   const handleNudge = useCallback(
     (id: string, delta: number) => commitCues((current) => nudgeCue(current, id, delta)),
     [commitCues],
@@ -594,8 +738,23 @@ function StudioApp() {
     });
   }, []);
 
+  const resolveCaptionFontFamily = useCallback((font: (typeof captionSettings)["font"]) => {
+    if (typeof document === "undefined") return CAPTION_FONT_STACK[font];
+    const probe = document.createElement("span");
+    probe.style.position = "absolute";
+    probe.style.visibility = "hidden";
+    probe.style.fontFamily = CAPTION_FONT_STACK[font];
+    probe.textContent = "Aaఅఆ";
+    document.body.appendChild(probe);
+    const resolved = getComputedStyle(probe).fontFamily;
+    probe.remove();
+    return resolved || CAPTION_FONT_STACK[font];
+  }, []);
+
   const handleExport = useCallback(
-    (format: "srt" | "vtt" | "ass") => downloadCueFile(cues, format, addBom, selection?.file.name),
+    (format: "srt") => {
+      downloadCueFile(cues, format, addBom, selection?.file.name);
+    },
     [cues, addBom, selection],
   );
 
@@ -605,30 +764,59 @@ function StudioApp() {
     setTimeout(() => setCopied(false), 1600);
   }, [cues]);
 
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  const handleCancelExport = useCallback(() => {
+    exportAbortRef.current?.abort();
+  }, []);
+
   const handleDownloadVideo = useCallback(async () => {
     if (!selection || selection.kind !== "video") return;
     const media = mediaRef.current;
     if (!(media instanceof HTMLVideoElement)) return;
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
     setIsExportingVideo(true);
     setExportProgress(0);
     setError(null);
     try {
+      const resolvedFontFamily = resolveCaptionFontFamily(captionSettings.font);
+      const sampleText = cues.map((c) => c.text).join(" ").slice(0, 200) || "Sample తెలుగు हिंदी English";
+      const preset = getCaptionStylePreset(captionSettings.captionStyle);
+      const fontPx = Math.max(10, Math.round(captionSettings.fontSize * 0.0022 * (media.videoWidth || 1280)));
+      const weight = preset.weight ?? 700;
+      if (typeof document !== "undefined" && "fonts" in document) {
+        const loads = await Promise.allSettled([
+          document.fonts.load(`${weight} ${fontPx}px ${resolvedFontFamily}`, sampleText),
+          document.fonts.load(`700 ${fontPx}px ${resolvedFontFamily}`, sampleText),
+          document.fonts.load(`400 ${fontPx}px ${resolvedFontFamily}`, sampleText),
+        ]);
+        const failed = loads.some((r) => r.status === "rejected");
+        if (failed) {
+          throw new Error("Could not load caption font before export. Please try again after fonts finish loading.");
+        }
+      }
       await downloadVideoWithCaptions(media, cues, selection.file.name, {
         fontSize: captionSettings.fontSize,
         position: captionSettings.position,
         captionStyle: captionSettings.captionStyle,
         highlightColor: captionSettings.highlightColor,
-        fontFamily: CAPTION_FONT_STACK[captionSettings.font],
+        wordHighlight: captionSettings.wordHighlight,
+        animation: captionSettings.animation,
+        fontFamily: resolvedFontFamily,
         onProgress: (p) => setExportProgress(Math.round(p)),
+        signal: controller.signal,
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not export video with captions.");
+      if (!(cause instanceof Error && cause.message === "Export cancelled.")) {
+        setError(cause instanceof Error ? cause.message : "Could not export video with captions.");
+      }
     } finally {
+      exportAbortRef.current = null;
       setIsExportingVideo(false);
       setExportProgress(0);
     }
-  }, [selection, cues, captionSettings.fontSize, captionSettings.position]);
-
+  }, [selection, cues, captionSettings, resolveCaptionFontFamily]);
 
   const activeStyleNote = OUTPUT_STYLES.find((style) => style.value === mode)?.note ?? "";
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
@@ -658,8 +846,12 @@ function StudioApp() {
     // Local-only rechunk from existing transcript (no API). Does not run on mode/language changes.
     const built = buildCues(items, transcriptMeta?.mode === "translate" ? "segment" : "word", { wordsPerLine });
     setHistory({ past: [], present: built, future: [] });
-    setActiveCueId(null);
-  }, [wordsPerLine, phase, transcriptMeta?.mode]);
+    if (selection && transcriptMeta) {
+      const key = styleCacheKey(selection.file.name, transcriptMeta.languageCode, transcriptMeta.mode);
+      styleCacheRef.current[key] = { items, cues: built, wordsPerLine };
+      syncStyleCacheKeys();
+    }
+  }, [wordsPerLine, phase, transcriptMeta?.mode, selection, transcriptMeta]);
 
 ﻿
   const saveStatus = "Saved" as const;
@@ -667,6 +859,27 @@ function StudioApp() {
   const outputScriptLabel =
     mode === "transcribe" ? "Native" : mode === "codemix" ? "Mixed" : mode === "translit" ? "Roman" : "English";
   const canExportVideo = Boolean(selection?.kind === "video" && cues.length > 0 && !isExportingVideo);
+  const hasFailedChunks = chunkStatuses.some((chunk) => chunk.status === "error");
+
+
+
+  useEffect(() => {
+    if (!activeCueId) return;
+    if (editingCueId) return;
+    if (Date.now() < userScrollPauseUntilRef.current) return;
+    const container = captionListRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector<HTMLElement>(`[data-cue-id="${CSS.escape(activeCueId)}"]`);
+    if (!activeEl) return;
+    const focused = document.activeElement;
+    if (focused && container.contains(focused) && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) {
+      return;
+    }
+    activeEl.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [activeCueId, editingCueId]);
+
+
+
 
   const topBar = (
     <>
@@ -685,11 +898,31 @@ function StudioApp() {
         <button type="button" className={styles.secondaryButton} onClick={handleRemove}>
           <RotateCcw size={14} aria-hidden="true" /> New clip
         </button>
-        <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("srt")}>
-          <FileDown size={14} aria-hidden="true" /> Download .SRT
+        <button type="button" className={`${styles.secondaryButton} ${styles.topGenerateButton}`} disabled={!selection || busy} onClick={() => void handleGenerate(activeStyleCached)}>
+          {busy ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+          {busy ? progressLabel : activeStyleCached ? "Regenerate" : "Generation"}
         </button>
-        <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("vtt")}>
-          <FileDown size={14} aria-hidden="true" /> Download .VTT
+        <label className={styles.topControl}>
+          <span className={styles.topControlLabel}>Output Style</span>
+          <select
+            className={styles.topSelect}
+            value={mode}
+            onChange={(event) => handleModeChange(event.target.value as TranscribeMode)}
+            disabled={busy}
+            aria-label="Output Style"
+          >
+            {OUTPUT_STYLES.map((style) => {
+              const saved = Boolean(selection && styleCacheKeys.includes(styleCacheKey(selection.file.name, languageCode, style.value)));
+              return (
+                <option key={style.value} value={style.value}>
+                  {saved ? `${style.label} (Saved)` : style.label}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+        <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("srt")} title="Text and timing only">
+          <FileDown size={14} aria-hidden="true" /> Download .SRT
         </button>
         <button type="button" className={styles.primaryButton} disabled={!canExportVideo} onClick={() => void handleDownloadVideo()}>
           {isExportingVideo ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <FileDown size={14} aria-hidden="true" />}
@@ -701,81 +934,113 @@ function StudioApp() {
 
   const leftPanel = (
     <>
-      <div className={styles.panelSection}>
-        <div className={styles.sectionHead}>
+      <div className={`${styles.panelSection} ${styles.captionsSection}`}>
+        <div className={`${styles.sectionHead} ${styles.captionHeaderCard}`}>
           <div>
-            <p className={styles.sectionTitle}><Captions size={13} aria-hidden="true" /> Captions</p>
+            <p className={styles.sectionTitle}>
+              <span>CAPTIONS</span>
+              <span className={styles.scriptBadge} title="Current output script">{outputScriptLabel}</span>
+            </p>
             <p className={styles.sectionSub}>Edit text and timing</p>
           </div>
-          <span className={styles.scriptBadge} title="Current output script">{outputScriptLabel}</span>
         </div>
 
-        <div className={styles.captionList} aria-label="Caption list">
+        <div
+          ref={captionListRef}
+          className={styles.captionList}
+          aria-label="Caption list"
+          onWheel={() => {
+            userScrollPauseUntilRef.current = Date.now() + 2000;
+          }}
+          onTouchMove={() => {
+            userScrollPauseUntilRef.current = Date.now() + 2000;
+          }}
+        >
           {cues.length === 0 ? (
             <div className={styles.emptyList}>
               <p className={styles.emptyListTitle}>No captions yet</p>
-              <p className={styles.emptyListText}>Upload a clip and generate subtitles, or they’ll appear here after transcription.</p>
+              <p className={styles.emptyListText}>Upload a clip and generate subtitles, or they&apos;ll appear here after transcription.</p>
             </div>
           ) : (
-            cues.map((cue, index) => (
-              <div key={cue.id} className={`${styles.captionRow} ${activeCueId === cue.id ? styles.captionRowActive : ""}`}>
-                <button type="button" className={styles.captionTime} onClick={() => handleSelectCue(cue.id)} aria-label={`Play cue ${index + 1}`}>
-                  {cue.start.toFixed(2)}s
-                </button>
-                <textarea
-                  className={styles.captionTextInput}
-                  rows={2}
-                  value={cue.text}
-                  aria-label={`Caption ${index + 1} text`}
-                  onChange={(event) => handleEdit(cue.id, { text: event.target.value })}
-                />
-              </div>
-            ))
+            cues.map((cue, index) => {
+              const isEditing = editingCueId === cue.id;
+              return (
+                <div
+                  key={cue.id}
+                  data-cue-id={cue.id}
+                  className={`${styles.captionRow} ${activeCueId === cue.id ? styles.captionRowActive : ""}`}
+                  onClick={() => handleSelectCue(cue.id)}
+                >
+                  <span className={styles.captionTime} aria-label={`Cue ${index + 1} time`}>
+                    {formatTime(cue.start)}
+                  </span>
+                  {isEditing ? (
+                    <textarea
+                      id={`caption-input-${cue.id}`}
+                      className={styles.captionTextInput}
+                      rows={1}
+                      value={editingDraft}
+                      aria-label={`Caption ${index + 1} text`}
+                      autoFocus
+                      ref={(el) => {
+                        if (el) {
+                          el.style.height = "0px";
+                          el.style.height = `${el.scrollHeight}px`;
+                          // place cursor at end
+                          const end = el.value.length;
+                          el.setSelectionRange(end, end);
+                        }
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setEditingDraft(next);
+                        editingDraftRef.current = next;
+                        event.currentTarget.style.height = "0px";
+                        event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
+                      }}
+                      onBlur={() => saveEditCue(cue.id, editingDraftRef.current)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) {
+                          event.preventDefault();
+                          saveEditCue(cue.id, editingDraftRef.current);
+                        } else if (event.key === "Escape") {
+                          event.preventDefault();
+                          cancelEditCue();
+                        } else if (event.key === " ") {
+                          // Prevent space from toggling video playback while editing.
+                          event.stopPropagation();
+                        }
+                      }}
+                    />
+                  ) : (
+                    <span className={styles.captionText}>
+                      {cue.text}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.captionEditButton}
+                    aria-label={`Edit caption ${index + 1}`}
+                    title="Edit caption"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      beginEditCue(cue);
+                    }}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
 
-      <div className={styles.panelSection}>
-        <p className={styles.sectionTitle}><SlidersHorizontal size={13} aria-hidden="true" /> Language &amp; terms</p>
-        <label className={styles.field}>
-          <span>Language</span>
-          <select value={languageCode} onChange={(event) => setLanguageCode(event.target.value as LanguageCode)} disabled={busy}>
-            {LANGUAGES.map((language) => (
-              <option key={language.value} value={language.value}>{language.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>Output style</span>
-          <select value={mode} onChange={(event) => setMode(event.target.value as TranscribeMode)} disabled={busy}>
-            {OUTPUT_STYLES.map((style) => (
-              <option key={style.value} value={style.value}>{style.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>Names / terms <em>optional</em></span>
-          <input
-            type="text"
-            value={keyterms}
-            placeholder="e.g. Sarvam, New Delhi"
-            disabled={busy}
-            onChange={(event) => setKeyterms(event.target.value)}
-          />
-        </label>
-        <p className={styles.styleNote}>{activeStyleNote}</p>
-        <div className={styles.generateRow}>
-          <button type="button" className={styles.generateButton} onClick={() => void handleGenerate(false)} disabled={!selection || busy}>
-            {busy ? <Loader2 size={15} className={styles.spin} aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
-            {busy ? progressLabel : "Generate Subtitles"}
-          </button>
-          {busy && (
-            <button type="button" className={styles.secondaryButton} onClick={() => abortRef.current?.abort()}>Cancel</button>
-          )}
-        </div>
-        {(error || chunkStatuses.length > 0) && (
+      {(error || busy || hasFailedChunks) && (
+        <div className={styles.panelSection}>
           <div className={styles.progressBox} aria-live="polite">
-            <p className={styles.progressLabel}>{progressLabel}</p>
+            {busy && <p className={styles.progressLabel}>{progressLabel}</p>}
             {busy && (
               <div className={styles.progressTrack} aria-hidden="true">
                 <div
@@ -785,7 +1050,7 @@ function StudioApp() {
               </div>
             )}
             {error && <p className={styles.errorBox} role="alert"><AlertCircle size={14} aria-hidden="true" /> {error}</p>}
-            {chunkStatuses.map((chunk) => (
+            {(busy || hasFailedChunks) && chunkStatuses.map((chunk) => (
               <div key={chunk.chunkIndex} className={styles.chunkRow}>
                 <span className={styles.chunkNumber}>#{chunk.chunkIndex + 1}</span>
                 <span className={`${styles.chunkStatus} ${styles[`status_${chunk.status}`]}`}>{chunk.status}</span>
@@ -797,12 +1062,8 @@ function StudioApp() {
               </div>
             ))}
           </div>
-        )}
-        <div className={styles.privacy}>
-          <ShieldCheck size={15} aria-hidden="true" />
-          <p><strong>Private by design.</strong> Video stays local; only short 16 kHz audio chunks are sent for transcription.</p>
         </div>
-      </div>
+      )}
     </>
   );
 
@@ -942,8 +1203,11 @@ function StudioApp() {
             waveformPeaks={waveformPeaks}
             canUndo={history.past.length > 0}
             canRedo={history.future.length > 0}
+            isPlaying={isPlaying}
+            mediaUrl={selection?.url}
             onSelect={handleSelectCue}
             onEdit={handleEdit}
+            onEditPreview={handleEditPreview}
             onSplit={handleSplit}
             onSplitAtPlayhead={handleSplitAtPlayhead}
             onMerge={handleMerge}
@@ -954,7 +1218,6 @@ function StudioApp() {
             onRedo={handleRedo}
             onSeek={handleSeek}
             onAddCue={handleAddCue}
-            isPlaying={isPlaying}
             onPlayPause={handlePlayPause}
           />
         )}
@@ -962,7 +1225,33 @@ function StudioApp() {
     </div>
   );
 
-  return <EditorShell topBar={topBar} leftPanel={leftPanel} stage={stage} rightPanel={rightPanel} bottomPanel={bottomPanel} />;
+  return (
+    <>
+      <div style={isExportingVideo ? { filter: "blur(6px)", pointerEvents: "none", userSelect: "none" } : undefined}>
+        <EditorShell topBar={topBar} leftPanel={leftPanel} stage={stage} rightPanel={rightPanel} bottomPanel={bottomPanel} />
+      </div>
+      {isExportingVideo ? (
+        <div className={styles.exportModalOverlay} role="dialog" aria-modal="true" aria-label="Exporting video">
+          <div className={styles.exportModal}>
+            <p className={styles.exportModalEyebrow}>Export</p>
+            <h2 className={styles.exportModalTitle}>Rendering your video</h2>
+            <p className={styles.exportModalStatus} aria-live="polite">
+              {exportProgress > 0 ? `Exporting… ${exportProgress}%` : "Preparing… 0%"}
+            </p>
+            <div className={styles.exportModalTrack} aria-hidden="true">
+              <div className={styles.exportModalFill} style={{ width: `${Math.max(exportProgress > 0 ? 4 : 2, exportProgress)}%` }} />
+            </div>
+            <p className={styles.exportModalHint}>Keep this tab open. Your download will start automatically when it finishes.</p>
+            <div className={styles.exportModalActions}>
+              <button type="button" className={styles.secondaryButton} onClick={handleCancelExport}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export default function Home() {
