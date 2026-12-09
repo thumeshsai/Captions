@@ -886,12 +886,7 @@ function StudioApp() {
             {CAPTION_POSITION_OPTIONS.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}
           </select>
         </label>
-        <label className={styles.field}>
-          <span>Caption font</span>
-          <select value={captionSettings.font} onChange={(event) => setCaptionSettings((current) => ({ ...current, font: event.target.value as CaptionFont }))}>
-            {CAPTION_FONT_OPTIONS.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}
-          </select>
-        </label>
+
         <label className={styles.field}>
           <span>Animation</span>
           <select value={captionSettings.animation} onChange={(event) => setCaptionSettings((current) => ({ ...current, animation: event.target.value as CaptionAnimation }))}>
