@@ -1,46 +1,64 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CAPTION_STYLE_PRESETS,
-  LEGACY_CAPTION_STYLE_ID_MAP,
   normalizeCaptionStyleId,
 } from "./types";
 
+const PUNCHLINE_IDS = [
+  "punch-box",
+  "mint-grow",
+  "fat-drop",
+  "sport-slant",
+  "color-cycle",
+  "hollow-fill",
+  "one-word",
+  "ring-focus",
+  "bracket-focus",
+  "wave-line",
+  "underline-bar",
+  "pill-pop",
+  "soft-focus",
+  "aurora-word",
+  "serif-story",
+  "hero-line",
+  "glow-word",
+  "line-chips",
+  "terminal-type",
+  "cinema-line",
+] as const;
+
 describe("caption style presets", () => {
-  it("exposes a grouped preset list", () => {
-    expect(CAPTION_STYLE_PRESETS.length).toBe(12);
-    const groups = new Set(CAPTION_STYLE_PRESETS.map((p) => p.group));
-    expect(groups).toEqual(new Set(["Clean", "Pop"]));
+  it("exposes the 20 Punchline presets in order", () => {
+    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual(PUNCHLINE_IDS);
+    expect(new Set(CAPTION_STYLE_PRESETS.map((p) => p.group))).toEqual(new Set(["Punchline"]));
   });
 
-  it("gives every preset a label and description", () => {
+  it("gives every preset required defaults", () => {
     for (const preset of CAPTION_STYLE_PRESETS) {
       expect(preset.label.length).toBeGreaterThan(0);
       expect(preset.description.length).toBeGreaterThan(0);
+      expect(preset.position).toBeTruthy();
+      expect(preset.font).toBeTruthy();
+      expect(preset.fontSize).toBeGreaterThan(0);
+      expect(preset.animation).toBeTruthy();
+      expect([1, 2, 3]).toContain(preset.wordsPerLine);
     }
   });
 
-  it("migrates legacy preset ids to supported presets", () => {
-    expect(normalizeCaptionStyleId("hormozi")).toBe("foil-editorial");
-    expect(normalizeCaptionStyleId("mrbeast")).toBe("obsidian-frame");
-    expect(normalizeCaptionStyleId("simple")).toBe("pure-white");
-    expect(normalizeCaptionStyleId("clean")).toBe("pure-white");
-    expect(normalizeCaptionStyleId("typewriter")).toBe("mono-type");
-    expect(normalizeCaptionStyleId("neon")).toBe("neon-pop");
-    expect(normalizeCaptionStyleId("clean-yellow")).toBe("pure-white");
-    expect(normalizeCaptionStyleId("clean-classic")).toBe("pure-white");
-    expect(normalizeCaptionStyleId("clean-minimal")).toBe("pure-white");
+  it("sets one-word to 1 word per line and keeps hero/serif/line-chips/punch-box multi-word", () => {
+    const byId = new Map(CAPTION_STYLE_PRESETS.map((p) => [p.id, p]));
+    expect(byId.get("one-word")?.wordsPerLine).toBe(1);
+    expect(byId.get("punch-box")?.wordsPerLine).toBe(3);
+    expect(byId.get("line-chips")?.wordsPerLine).toBe(3);
+    expect(byId.get("hero-line")?.wordsPerLine).toBe(3);
+    expect(byId.get("serif-story")?.wordsPerLine).toBe(3);
   });
 
-  it("keeps every legacy mapping target valid", () => {
-    const ids = new Set(CAPTION_STYLE_PRESETS.map((p) => p.id));
-    for (const target of Object.values(LEGACY_CAPTION_STYLE_ID_MAP)) {
-      expect(ids.has(target)).toBe(true);
-    }
-  });
-
-  it("falls back safely for unknown values", () => {
-    expect(normalizeCaptionStyleId("not-a-real-style")).toBe("pure-white");
-    expect(normalizeCaptionStyleId(null)).toBe("pure-white");
+  it("maps unknown and old saved ids to punch-box", () => {
+    expect(normalizeCaptionStyleId("hormozi")).toBe("punch-box");
+    expect(normalizeCaptionStyleId("pure-white")).toBe("punch-box");
+    expect(normalizeCaptionStyleId("not-a-real-style")).toBe("punch-box");
+    expect(normalizeCaptionStyleId(null)).toBe("punch-box");
+    expect(normalizeCaptionStyleId(undefined)).toBe("punch-box");
   });
 });
-

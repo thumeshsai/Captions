@@ -20,13 +20,13 @@ function makeCtx() {
 
 describe("renderCaptionFrame helpers", () => {
   it("detects Indic text", () => {
-    expect(isIndicText("నమస్కారం")).toBe(true);
+    expect(isIndicText("తెలుగు")).toBe(true);
     expect(isIndicText("hello")).toBe(false);
   });
 
   it("segments words with fallback", () => {
     expect(segmentWords("hello world")).toEqual(["hello", "world"]);
-    const telugu = segmentWords("నమస్కారం ఎలా ఉన్నారు");
+    const telugu = segmentWords("టోనీ స్టార్క్");
     expect(telugu.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -36,7 +36,7 @@ describe("renderCaptionFrame helpers", () => {
       fontSize: 24,
       position: "bottom",
       fontFamily: "sans-serif",
-      captionStyleId: "pure-white",
+      captionStyleId: "punch-box",
       highlightColor: "#fff",
       wordHighlight: true,
       animation: "none",
@@ -52,7 +52,7 @@ describe("renderCaptionFrame helpers", () => {
     const base = {
       fontSize: 24,
       fontFamily: "sans-serif",
-      captionStyleId: "pure-white",
+      captionStyleId: "punch-box",
       highlightColor: "#fff",
       wordHighlight: true,
       animation: "none",
@@ -66,29 +66,6 @@ describe("renderCaptionFrame helpers", () => {
     expect(bottom.anchorY).toBeGreaterThan(450 * 0.7);
     // top 7% from top
     expect(top.anchorY).toBeLessThan(450 * 0.3);
-  });
-
-  it("uses 56% middle anchor for hormozi/mrbeast presets", () => {
-    const ctx = makeCtx();
-    const hormozi = measureCaptionLayout(ctx, "HELLO WORLD", {
-      fontSize: 30,
-      position: "middle",
-      fontFamily: "sans-serif",
-      captionStyleId: "foil-editorial", // hormozi mode
-      highlightColor: "#fff",
-      wordHighlight: true,
-      animation: "pop-in",
-    }, 800, 450);
-    const normal = measureCaptionLayout(ctx, "hello world", {
-      fontSize: 30,
-      position: "middle",
-      fontFamily: "sans-serif",
-      captionStyleId: "pure-white",
-      highlightColor: "#fff",
-      wordHighlight: true,
-      animation: "none",
-    }, 800, 450);
-    expect(hormozi.anchorY).toBeGreaterThan(normal.anchorY);
   });
 
   it("computes basic animations", () => {

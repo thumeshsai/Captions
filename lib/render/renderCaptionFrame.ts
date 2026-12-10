@@ -1,6 +1,6 @@
-import { alignCueWords, findHighlightIndex } from "../subtitles/karaoke";
+﻿import { alignCueWords, findHighlightIndex } from "../subtitles/karaoke";
 import type { Cue } from "../subtitles/types";
-import { getCaptionStylePreset } from "../timeline/types";
+import { getCaptionStylePreset, type CaptionStylePreset } from "../timeline/types";
 
 export type RenderCaptionStyle = {
   fontSize: number; // UI setting (e.g. 24). Rendered as fontSize * 0.0022 * width.
@@ -48,62 +48,12 @@ export function segmentWords(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
 }
 
-export function measureCaptionLayout(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  style: RenderCaptionStyle,
-  width: number,
-  height: number,
-): CaptionLayout {
-  const preset = getCaptionStylePreset(style.captionStyleId);
-  const upper = !!preset.uppercase || preset.mode === "hormozi" || preset.mode === "mrbeast";
-  const weight = preset.weight ?? (preset.mode === "hormozi" || preset.mode === "mrbeast" ? 800 : 600);
-  const fontPx = Math.max(10, style.fontSize * 0.0022 * width);
-  const indic = isIndicText(text);
-  const lineHeightFactor = indic ? 1.45 : 1.4;
-  const lineHeight = fontPx * lineHeightFactor;
-
-  ctx.save();
-  ctx.font = `${weight} ${fontPx}px ${style.fontFamily}`;
-
-  const cueWords = segmentWords(text);
-  const renderWords = (cueWords.length ? cueWords : text.split(/\s+/).filter(Boolean)).map((t) =>
-    upper ? t.toUpperCase() : t,
-  );
-  const maxWidth = width * 0.84;
-  const spaceW = ctx.measureText(" ").width;
-
-  const lines: CaptionLayoutLine[] = [];
-  let current: CaptionLayoutLine = { tokens: [], widths: [], total: 0, wordOrdinals: [] };
-  renderWords.forEach((token, idx) => {
-    const w = ctx.measureText(token).width;
-    const nextTotal = current.tokens.length === 0 ? w : current.total + spaceW + w;
-    if (current.tokens.length > 0 && nextTotal > maxWidth) {
-      lines.push(current);
-      current = { tokens: [token], widths: [w], total: w, wordOrdinals: [idx] };
-    } else {
-      current.tokens.push(token);
-      current.widths.push(w);
-      current.total = nextTotal;
-      current.wordOrdinals.push(idx);
-    }
-  });
-  if (current.tokens.length) lines.push(current);
-  ctx.restore();
-
-  const totalTextH = Math.max(lineHeight, lines.length * lineHeight);
-  let anchorY = height - height * 0.07 - totalTextH / 2;
-  if (style.position === "top") anchorY = height * 0.07 + lineHeight / 2;
-  if (style.position === "middle") {
-    const mid = preset.mode === "hormozi" || preset.mode === "mrbeast" ? 0.56 : 0.5;
-    anchorY = height * mid - totalTextH / 2 + lineHeight / 2;
-  }
-
-  return { lines, lineHeight, totalTextH, anchorY, maxWidth, fontPx };
-}
-
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
 
 export function computeAnimation(
@@ -144,12 +94,10 @@ export function computeAnimation(
       blurPx = (1 - t) * 8;
       break;
     case "elastic":
-      // simple ease-out-back approximation
       scale = t < 1 ? 0.7 + 0.3 * (1 - Math.pow(1 - t, 3)) + 0.06 * Math.sin(t * Math.PI) : 1;
       alpha = clamp01(t * 2);
       break;
     case "typewriter":
-      // reveal handled at token level; keep container visible
       alpha = 1;
       break;
     default:
@@ -158,40 +106,61 @@ export function computeAnimation(
   return { scale, alpha, offsetY, blurPx };
 }
 
-export function renderCaptionFrame(
+function easeOutCubic(t: number): number {
+  const p = clamp01(t);
+  return 1 - Math.pow(1 - p, 3);
+}
+
+function splitGraphemes(text: string): string[] {
+  const Seg = (Intl as unknown as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
+  if (Seg) {
+    const seg = new Seg(undefined, { granularity: "grapheme" });
+    return Array.from(seg.segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+function normalizedWords(cue: Cue, preset: CaptionStylePreset): string[] {
+  const source = cue.words?.length ? cue.words.map((w) => w.text) : segmentWords(cue.text || "");
+  const indic = isIndicText(cue.text || "");
+  const upper = !!preset.uppercase && !indic;
+  return (source.length ? source : (cue.text || "").split(/\s+/).filter(Boolean)).map((t) =>
+    upper ? t.toUpperCase() : t,
+  );
+}
+
+export function measureCaptionLayout(
   ctx: CanvasRenderingContext2D,
-  cue: Cue | null | undefined,
-  timeSec: number,
+  text: string,
   style: RenderCaptionStyle,
   width: number,
   height: number,
-): void {
-  if (!cue) return;
-  const text = cue.text || "";
-  if (!text.trim()) return;
-
+): CaptionLayout {
   const preset = getCaptionStylePreset(style.captionStyleId);
-  const upper = !!preset.uppercase || preset.mode === "hormozi" || preset.mode === "mrbeast";
-  const weight = preset.weight ?? (preset.mode === "hormozi" || preset.mode === "mrbeast" ? 800 : 600);
+  const indic = isIndicText(text);
+  const upper = !!preset.uppercase && !indic;
   const fontPx = Math.max(10, style.fontSize * 0.0022 * width);
-  const lineHeightFactor = isIndicText(text) ? 1.45 : 1.4;
-  const lineHeight = fontPx * lineHeightFactor;
-
+  const lineHeight = fontPx * (indic ? 1.45 : 1.4);
+  const weight = preset.weight ?? 700;
   ctx.save();
   ctx.font = `${weight} ${fontPx}px ${style.fontFamily}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-
-  // layout (re-measure for safety; cheap)
-  const maxWidth = width * 0.84;
-  const spaceW = ctx.measureText(" ").width;
   const cueWords = segmentWords(text);
-  const renderWords = (cueWords.length ? cueWords : text.split(/\s+/).filter(Boolean)).map((t) =>
-    upper ? t.toUpperCase() : t,
-  );
+  const renderWords = (cueWords.length ? cueWords : text.split(/\s+/).filter(Boolean)).map((t) => (upper ? t.toUpperCase() : t));
+  const maxWidth = width * 0.84;
+  const lines = buildLines(ctx, renderWords, maxWidth);
+  ctx.restore();
+  const totalTextH = Math.max(lineHeight, lines.length * lineHeight);
+  let anchorY = height - height * 0.07 - totalTextH / 2;
+  if (style.position === "top") anchorY = height * 0.07 + lineHeight / 2;
+  if (style.position === "middle") anchorY = height * 0.5 - totalTextH / 2 + lineHeight / 2;
+  return { lines, lineHeight, totalTextH, anchorY, maxWidth, fontPx };
+}
+
+function buildLines(ctx: CanvasRenderingContext2D, tokens: string[], maxWidth: number): CaptionLayoutLine[] {
+  const spaceW = ctx.measureText(" ").width;
   const lines: CaptionLayoutLine[] = [];
   let current: CaptionLayoutLine = { tokens: [], widths: [], total: 0, wordOrdinals: [] };
-  renderWords.forEach((token, idx) => {
+  tokens.forEach((token, idx) => {
     const w = ctx.measureText(token).width;
     const nextTotal = current.tokens.length === 0 ? w : current.total + spaceW + w;
     if (current.tokens.length > 0 && nextTotal > maxWidth) {
@@ -205,166 +174,721 @@ export function renderCaptionFrame(
     }
   });
   if (current.tokens.length) lines.push(current);
-  if (lines.length === 0) {
+  return lines;
+}
+
+type WordRect = { x: number; y: number; w: number; h: number; lineIndex: number; tokenIndex: number; ordinal: number; token: string };
+
+function collectWordRects(lines: CaptionLayoutLine[], centerX: number, anchorY: number, lineHeight: number): WordRect[] {
+  const rects: WordRect[] = [];
+  lines.forEach((line, lineIndex) => {
+    const spaceW = line.tokens.length > 1 ? (line.total - line.widths.reduce((a, b) => a + b, 0)) / (line.tokens.length - 1) : 0;
+    let x = centerX - line.total / 2;
+    const y = anchorY + lineIndex * lineHeight;
+    line.tokens.forEach((token, tokenIndex) => {
+      const w = line.widths[tokenIndex];
+      rects.push({ x, y, w, h: lineHeight, lineIndex, tokenIndex, ordinal: line.wordOrdinals[tokenIndex], token });
+      x += w + (tokenIndex < line.tokens.length - 1 ? spaceW : 0);
+    });
+  });
+  return rects;
+}
+
+function fitFontSize(ctx: CanvasRenderingContext2D, text: string, weight: number, fontFamily: string, maxWidth: number, maxPx: number, minPx: number): number {
+  let size = maxPx;
+  while (size > minPx) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxWidth) return size;
+    size -= 1;
+  }
+  return minPx;
+}
+
+function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+}
+
+function drawToken(ctx: CanvasRenderingContext2D, token: string, x: number, y: number, opts: { fill: string | CanvasGradient; stroke?: string; strokeWidth?: number; shadowColor?: string; shadowBlur?: number; shadowOffsetY?: number; alpha?: number; }): void {
+  ctx.save();
+  ctx.globalAlpha *= opts.alpha ?? 1;
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  if (opts.shadowColor || opts.shadowBlur || opts.shadowOffsetY) {
+    ctx.shadowColor = opts.shadowColor ?? "transparent";
+    ctx.shadowBlur = opts.shadowBlur ?? 0;
+    ctx.shadowOffsetY = opts.shadowOffsetY ?? 0;
+  }
+  const sw = opts.strokeWidth ?? 0;
+  if (sw > 0 && opts.stroke) {
+    ctx.lineWidth = sw;
+    ctx.strokeStyle = opts.stroke;
+    ctx.strokeText(token, x, y);
+  }
+  // reset shadow for fill to avoid double-darkening, then reapply when needed
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  if (opts.shadowColor && (opts.shadowBlur ?? 0) > 0) {
+    ctx.shadowColor = opts.shadowColor;
+    ctx.shadowBlur = opts.shadowBlur ?? 0;
+    ctx.shadowOffsetY = opts.shadowOffsetY ?? 0;
+  }
+  ctx.fillStyle = opts.fill;
+  ctx.fillText(token, x, y);
+  ctx.restore();
+}
+
+function colorCycle(index: number): string {
+  const colors = ["#10B981", "#F04E37", "#FACC15"];
+  return colors[((index % colors.length) + colors.length) % colors.length];
+}
+
+function getWordProgress(cue: Cue, ordinal: number, timeSec: number): { start: number; end: number; p: number } {
+  const words = alignCueWords(cue);
+  const w = words[Math.max(0, Math.min(words.length - 1, ordinal))];
+  const start = w?.start ?? cue.start;
+  const end = w?.end ?? cue.end;
+  const p = clamp01((timeSec - start) / Math.max(0.001, end - start));
+  return { start, end, p };
+}
+
+function getActiveRect(rects: WordRect[], activeIndex: number): WordRect | null {
+  if (activeIndex < 0) return null;
+  return rects.find((r) => r.ordinal === activeIndex) ?? null;
+}
+
+function getPreviousRect(rects: WordRect[], activeIndex: number): WordRect | null {
+  if (activeIndex <= 0) return null;
+  return rects.find((r) => r.ordinal === activeIndex - 1) ?? getActiveRect(rects, activeIndex);
+}
+
+function getSlidingRect(current: WordRect, previous: WordRect | null, cue: Cue, activeIndex: number, timeSec: number): { x: number; y: number; w: number; h: number } {
+  if (!previous || previous.ordinal === current.ordinal) return { x: current.x, y: current.y, w: current.w, h: current.h };
+  const { start } = getWordProgress(cue, activeIndex, timeSec);
+  const t = easeOutCubic(clamp01((timeSec - start) / 0.1)); // slide/snap over ~100ms
+  return {
+    x: lerp(previous.x, current.x, t),
+    y: lerp(previous.y, current.y, t),
+    w: lerp(previous.w, current.w, t),
+    h: lerp(previous.h, current.h, t),
+  };
+}
+
+function drawWave(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, color: string, thickness: number): void {
+  const amp = Math.max(2, thickness * 1.2);
+  const waveLen = Math.max(10, thickness * 6);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = thickness;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let px = 0; px <= w; px += 2) {
+    const yy = y + Math.sin((px / waveLen) * Math.PI * 2) * amp * 0.35;
+    ctx.lineTo(x + px, yy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, progress: number): void {
+  // Hand-drawn-ish oval ring: animated stroke draw, then move to next word.
+  const cx = x + w / 2;
+  const cy = y;
+  const rx = w / 2 + h * 0.32;
+  const ry = h * 0.58;
+  const start = -Math.PI * 0.85;
+  const end = start + Math.PI * 2 * clamp01(progress);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, h * 0.055);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  // Slight wobble for hand-drawn feel.
+  const steps = 90;
+  let started = false;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const ang = start + (Math.PI * 2) * t;
+    if (ang > end) break;
+    const wobbleX = 1 + Math.sin(t * Math.PI * 5 + 0.4) * 0.012;
+    const wobbleY = 1 + Math.cos(t * Math.PI * 4 + 0.2) * 0.012;
+    const px = cx + Math.cos(ang) * rx * wobbleX;
+    const py = cy + Math.sin(ang) * ry * wobbleY;
+    if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
+  const padX = h * 0.18;
+  const padY = h * 0.14;
+  const bx = x - padX;
+  const by = y - h / 2 - padY;
+  const bw = w + padX * 2;
+  const bh = h + padY * 2;
+  const len = Math.min(bw, bh) * 0.28;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, h * 0.06);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  // top-left
+  ctx.moveTo(bx, by + len); ctx.lineTo(bx, by); ctx.lineTo(bx + len, by);
+  // top-right
+  ctx.moveTo(bx + bw - len, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + len);
+  // bottom-right
+  ctx.moveTo(bx + bw, by + bh - len); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw - len, by + bh);
+  // bottom-left
+  ctx.moveTo(bx + len, by + bh); ctx.lineTo(bx, by + bh); ctx.lineTo(bx, by + bh - len);
+  ctx.stroke();
+  ctx.restore();
+}
+export function renderCaptionFrame(
+  ctx: CanvasRenderingContext2D,
+  cue: Cue | null | undefined,
+  timeSec: number,
+  style: RenderCaptionStyle,
+  width: number,
+  height: number,
+): void {
+  if (!cue) return;
+  const rawText = cue.text || "";
+  if (!rawText.trim()) return;
+
+  const preset = getCaptionStylePreset(style.captionStyleId);
+  const indic = isIndicText(rawText);
+  const id = preset.id;
+  // Language rules: skip uppercase/letter-spacing/italic for Indic scripts.
+  const upper = !!preset.uppercase && !indic;
+  const fontPxBase = Math.max(10, style.fontSize * 0.0022 * width);
+  const lineHeight = fontPxBase * (indic ? 1.45 : 1.35);
+  const weight = preset.weight ?? 700;
+  const fontFamily = style.fontFamily;
+  const baseText = preset.textColor || "#FFFFFF";
+  const maxWidth = width * 0.84;
+
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  // Special case: one-word shows a single word at a time.
+  if (id === "one-word") {
+    const words = normalizedWords(cue, preset);
+    const aligned = alignCueWords(cue);
+    const active = style.wordHighlight ? findHighlightIndex(aligned, timeSec) : Math.max(0, words.length - 1);
+    const idx = active !== null && active >= 0 ? Math.min(active, words.length - 1) : 0;
+    const token = words[idx] || "";
+    if (!token) { ctx.restore(); return; }
+    const onePx = Math.max(fontPxBase, fontPxBase * 1.35);
+    const fitted = fitFontSize(ctx, token, 900, fontFamily, width * 0.86, onePx, Math.max(12, onePx * 0.5));
+    ctx.font = `900 ${fitted}px ${fontFamily}`;
+    const w = ctx.measureText(token).width;
+    const x = width / 2 - w / 2;
+    const y = style.position === "top" ? height * 0.18 : style.position === "middle" ? height * 0.5 : height * 0.8;
+    const p = getWordProgress(cue, idx, timeSec);
+    const punch = 0.92 + 0.08 * easeOutCubic(clamp01((timeSec - p.start) / 0.12));
+    const alpha = clamp01((timeSec - p.start) / 0.08);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(width / 2, y);
+    ctx.scale(punch, punch);
+    ctx.translate(-width / 2, -y);
+    drawToken(ctx, token, x, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.55)", shadowBlur: Math.max(2, fitted * 0.06), shadowOffsetY: Math.max(1, fitted * 0.03) });
+    ctx.restore();
     ctx.restore();
     return;
   }
 
-  const totalTextH = lines.length * lineHeight;
-  let anchorY = height - height * 0.07 - totalTextH / 2;
-  if (style.position === "top") anchorY = height * 0.07 + lineHeight / 2;
-  if (style.position === "middle") {
-    const mid = preset.mode === "hormozi" || preset.mode === "mrbeast" ? 0.56 : 0.5;
-    anchorY = height * mid - totalTextH / 2 + lineHeight / 2;
-  }
-
-  const words = alignCueWords(cue);
-  const activeIndex = style.wordHighlight ? findHighlightIndex(words, timeSec) : -1;
-  const highlight = style.highlightColor || preset.highlightColor;
-
-  // Background box
-  if (preset.mode === "boxed" || preset.captionBg) {
-    const maxLineW = Math.max(...lines.map((l) => l.total), 0);
-    const padX = fontPx * 0.6;
-    const padY = fontPx * 0.35;
-    const boxX = width / 2 - maxLineW / 2 - padX;
-    const boxY = anchorY - lineHeight / 2 - padY;
-    const boxW = maxLineW + padX * 2;
-    const boxH = totalTextH + padY * 2;
-    const radius = preset.mode === "glass" ? 14 : 10;
-    ctx.save();
-    ctx.fillStyle = preset.captionBg || "rgba(0,0,0,0.72)";
-    ctx.beginPath();
-    ctx.roundRect(boxX, boxY, boxW, boxH, radius);
-    ctx.fill();
-    if (preset.mode === "glass" || preset.id === "obsidian-frame") {
-      ctx.strokeStyle = preset.id === "obsidian-frame" ? (preset.strokeColor || highlight) : "rgba(255,255,255,0.18)";
-      ctx.lineWidth = preset.id === "obsidian-frame" ? 2 : 1;
-      ctx.stroke();
+  // Hero line: split cue into top context and hero (last 1-2 words).
+  if (id === "hero-line") {
+    const words = normalizedWords(cue, preset);
+    const n = words.length;
+    const heroCount = n >= 4 ? 2 : 1;
+    const topText = words.slice(0, Math.max(0, n - heroCount)).join(" ");
+    const heroText = words.slice(Math.max(0, n - heroCount)).join(" ");
+    const topPx = Math.max(10, fontPxBase * 0.62);
+    const heroPx = Math.max(12, fontPxBase * 1.45);
+    const centerY = style.position === "top" ? height * 0.24 : style.position === "middle" ? height * 0.56 : height * 0.74;
+    const elapsed = Math.max(0, timeSec - cue.start);
+    const topAlpha = clamp01(elapsed / 0.18);
+    const heroT = clamp01((elapsed - 0.08) / 0.18);
+    const heroScale = 0.9 + 0.1 * easeOutCubic(heroT);
+    const heroAlpha = heroT;
+    if (topText) {
+      ctx.save();
+      ctx.font = `600 ${topPx}px ${fontFamily}`;
+      const tw = ctx.measureText(topText).width;
+      ctx.globalAlpha = topAlpha;
+      drawToken(ctx, topText, width / 2 - tw / 2, centerY - heroPx * 0.55, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: topPx * 0.08, shadowOffsetY: 1, alpha: 1 });
+      ctx.restore();
+    }
+    if (heroText) {
+      ctx.save();
+      const heroWeight = 800;
+      const fitted = fitFontSize(ctx, heroText, heroWeight, fontFamily, width * 0.86, heroPx, Math.max(14, heroPx * 0.55));
+      ctx.font = `${heroWeight} ${fitted}px ${fontFamily}`;
+      const hw = ctx.measureText(heroText).width;
+      ctx.globalAlpha = heroAlpha;
+      const heroCy = centerY + fitted * 0.22;
+      ctx.translate(width / 2, heroCy);
+      ctx.scale(heroScale, heroScale);
+      ctx.translate(-width / 2, -heroCy);
+      drawToken(ctx, heroText, width / 2 - hw / 2, heroCy, { fill: "#FACC15", stroke: "rgba(0,0,0,0.25)", strokeWidth: Math.max(1, fitted * 0.02), shadowColor: "rgba(0,0,0,0.55)", shadowBlur: fitted * 0.1, shadowOffsetY: Math.max(2, fitted * 0.04) });
+      ctx.restore();
     }
     ctx.restore();
+    return;
   }
 
-  // Animation
-  const animation = style.animation || preset.animation || "none";
-  const anim = computeAnimation(animation, Math.max(0, timeSec - cue.start));
-  ctx.save();
-  ctx.globalAlpha = anim.alpha;
-  const centerY = anchorY + (lines.length - 1) * lineHeight / 2;
-  ctx.translate(width / 2, centerY + anim.offsetY);
-  ctx.scale(anim.scale, anim.scale);
-  ctx.translate(-width / 2, -centerY);
+  // Terminal type: dark box, mint ">" prompt, typed chars, block cursor.
+  if (id === "terminal-type") {
+    const text = rawText.replace(/\s+/g, " ").trim();
+    const monoFamily = fontFamily; // mono stack already includes Indic-capable fallback
+    const termPx = Math.max(10, fontPxBase * 0.95);
+    ctx.font = `500 ${termPx}px ${monoFamily}`;
+    const prompt = "> ";
+    const promptW = ctx.measureText(prompt).width;
+    const contentMax = width * 0.78 - promptW;
+    // wrap by characters for terminal look
+    const chars = splitGraphemes(text);
+    const linesText: string[] = [];
+    let line = "";
+    for (const ch of chars) {
+      const next = line + ch;
+      if (ctx.measureText(next).width > contentMax && line) { linesText.push(line); line = ch.trimStart(); }
+      else line = next;
+    }
+    if (line) linesText.push(line);
+    const visibleCount = Math.max(0, Math.floor((timeSec - cue.start) / 0.04));
+    const totalChars = chars.length;
+    const shown = Math.min(totalChars, visibleCount);
+    // compute how many chars consumed by previous lines
+    const lineHe = termPx * (indic ? 1.5 : 1.45);
+    const boxH = linesText.length * lineHe + termPx * 0.9;
+    const boxW = Math.min(width * 0.84, Math.max(...linesText.map((l) => ctx.measureText(l).width), 0) + promptW + termPx * 1.2);
+    const boxX = width / 2 - boxW / 2;
+    const boxY = (style.position === "top" ? height * 0.14 : style.position === "middle" ? height * 0.5 - boxH / 2 : height - height * 0.1 - boxH);
+    ctx.save();
+    ctx.fillStyle = "rgba(24,24,27,0.85)";
+    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, termPx * 0.28);
+    ctx.fill();
+    ctx.font = `500 ${termPx}px ${monoFamily}`;
+    let consumed = 0;
+    let cursorX = boxX + termPx * 0.6 + promptW;
+    let cursorY = boxY + termPx * 0.55;
+    for (let li = 0; li < linesText.length; li++) {
+      const lt = linesText[li];
+      const y = boxY + termPx * 0.55 + li * lineHe;
+      // prompt
+      ctx.fillStyle = "#34D399";
+      ctx.fillText(prompt, boxX + termPx * 0.6, y);
+      const lineChars = splitGraphemes(lt);
+      const remaining = shown - consumed;
+      const visibleInLine = Math.max(0, Math.min(lineChars.length, remaining));
+      const visibleText = lineChars.slice(0, visibleInLine).join("");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(visibleText, boxX + termPx * 0.6 + promptW, y);
+      if (shown >= consumed && shown <= consumed + lineChars.length) {
+        cursorX = boxX + termPx * 0.6 + promptW + ctx.measureText(visibleText).width;
+        cursorY = y;
+      }
+      consumed += lineChars.length;
+      // account for skipped space when wrapping
+      if (consumed < shown && chars[consumed] === " ") consumed += 1;
+    }
+    if (shown >= totalChars) {
+      const last = linesText[linesText.length - 1] ?? "";
+      cursorX = boxX + termPx * 0.6 + promptW + ctx.measureText(last).width;
+      cursorY = boxY + termPx * 0.55 + (linesText.length - 1) * lineHe;
+    }
+    // block cursor
+    const cursorOn = Math.floor(timeSec * 2) % 2 === 0 || shown < totalChars;
+    if (cursorOn) {
+      ctx.fillStyle = "#34D399";
+      ctx.fillRect(cursorX + termPx * 0.08, cursorY - termPx * 0.45, Math.max(2, termPx * 0.45), termPx * 0.9);
+    }
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
 
-  const revealCount = animation === "typewriter"
-    ? Math.max(0, Math.floor((timeSec - cue.start) / 0.06))
-    : Number.POSITIVE_INFINITY;
+  // Generic word layout for remaining styles.
+  const words = normalizedWords(cue, preset);
+  const displayWords = words.map((t) => (upper ? t.toUpperCase() : t));
+  ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
+  const lines = buildLines(ctx, displayWords, maxWidth);
+  if (lines.length === 0) { ctx.restore(); return; }
 
-  let globalWordOrdinal = 0;
+  // Serif Story: emphasis word is the longest word in the line (or one a user marks).
+  // Re-measure with the actual emphasis font so layout matches rendering.
+  if (id === "serif-story" && !indic) {
+    for (const line of lines) {
+      let longestIdx = 0;
+      for (let j = 1; j < line.tokens.length; j++) {
+        if (line.tokens[j].length > line.tokens[longestIdx].length) longestIdx = j;
+      }
+      ctx.font = `italic 600 ${Math.round(fontPxBase * 1.18)}px Georgia, "Times New Roman", ${fontFamily}`;
+      line.widths[longestIdx] = ctx.measureText(line.tokens[longestIdx]).width;
+      ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
+      // recompute total
+      const spaceW = ctx.measureText(" ").width;
+      line.total = line.widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, line.tokens.length - 1);
+    }
+  }
+  const totalTextH = lines.length * lineHeight;
+  let anchorY = height - height * 0.1 - totalTextH / 2;
+  if (style.position === "top") anchorY = height * 0.1 + lineHeight / 2;
+  if (style.position === "middle") anchorY = height * 0.52 - totalTextH / 2 + lineHeight / 2;
+  const rects = collectWordRects(lines, width / 2, anchorY, lineHeight);
+  const activeIndexRaw = style.wordHighlight ? findHighlightIndex(alignCueWords(cue), timeSec) : null;
+  const activeIndex = activeIndexRaw ?? -1;
+  const activeRect = activeIndex >= 0 ? getActiveRect(rects, activeIndex) : null;
+  const prevRect = activeIndex >= 0 ? getPreviousRect(rects, activeIndex) : null;
+  const sliding = activeRect && activeIndex >= 0 ? getSlidingRect(activeRect, prevRect, cue, activeIndex, timeSec) : null;
+  const elapsed = Math.max(0, timeSec - cue.start);
+
+  // cinema-line: thin, wide-letter-spaced (non-Indic only), white, soft shadow, gentle fade. Placeholder design.
+  if (id === "cinema-line") {
+    ctx.save();
+    ctx.globalAlpha = clamp01(elapsed / 0.35);
+    ctx.font = `${preset.weight ?? 400} ${fontPxBase}px ${fontFamily}`;
+    const cinemaLines = buildLines(ctx, displayWords, width * 0.9);
+    const th = cinemaLines.length * lineHeight;
+    const ay = style.position === "top" ? height * 0.12 + lineHeight / 2 : style.position === "middle" ? height * 0.5 - th / 2 + lineHeight / 2 : height - height * 0.12 - th / 2;
+    cinemaLines.forEach((line, li) => {
+      const y = ay + li * lineHeight;
+      // Simulate wide letter spacing for non-Indic by drawing grapheme-by-grapheme.
+      const lineText = line.tokens.join(" ");
+      const centerX = width / 2;
+      if (indic) {
+        const tw = ctx.measureText(lineText).width;
+        drawToken(ctx, lineText, centerX - tw / 2, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 });
+      } else {
+        const chars = splitGraphemes(lineText);
+        const extra = Math.max(1, fontPxBase * 0.12);
+        const baseW = chars.reduce((a, c) => a + ctx.measureText(c).width, 0);
+        let x = centerX - (baseW + extra * Math.max(0, chars.length - 1)) / 2;
+        chars.forEach((ch) => {
+          drawToken(ctx, ch, x, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 });
+          x += ctx.measureText(ch).width + extra;
+        });
+      }
+    });
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
+
+  // line-chips: each line as white rounded chip; last line text coral.
+  if (id === "line-chips") {
+    ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
+    const chipLines = lines;
+    const th = chipLines.length * lineHeight;
+    const ay = style.position === "top" ? height * 0.12 + lineHeight / 2 : style.position === "middle" ? height * 0.5 - th / 2 + lineHeight / 2 : height - height * 0.12 - th / 2;
+    chipLines.forEach((line, li) => {
+      const y = ay + li * lineHeight;
+      const isLast = li === chipLines.length - 1;
+      // Pop in per line
+      const lineDelay = li * 0.08;
+      const t = clamp01((elapsed - lineDelay) / 0.16);
+      const sc = 0.92 + 0.08 * easeOutCubic(t);
+      const alpha = t;
+      const padX = fontPxBase * 0.45;
+      const padY = fontPxBase * 0.22;
+      const cx = width / 2;
+      const bx = cx - line.total / 2 - padX;
+      const by = y - lineHeight / 2 - padY * 0.2;
+      const bw = line.total + padX * 2;
+      const bh = lineHeight + padY * 0.2;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, y);
+      ctx.scale(sc, sc);
+      ctx.translate(-cx, -y);
+      ctx.fillStyle = "#FFFFFF";
+      drawRoundedRect(ctx, bx, by, bw, bh, fontPxBase * 0.28);
+      ctx.fill();
+      ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
+      const lineText = line.tokens.join(" ");
+      const tx = cx - line.total / 2;
+      ctx.fillStyle = isLast ? "#F04E37" : "#111827";
+      ctx.fillText(lineText, tx, y);
+      ctx.restore();
+    });
+    ctx.restore();
+    return;
+  }
+
+  // Draw sliding background/shape for styles that need it.
+  if (activeRect && sliding) {
+    if (id === "punch-box") {
+      const padX = fontPxBase * 0.22;
+      const padY = fontPxBase * 0.16;
+      ctx.save();
+      ctx.fillStyle = "#F04E37";
+      drawRoundedRect(ctx, sliding.x - padX, sliding.y - sliding.h / 2 + padY * 0.2, sliding.w + padX * 2, sliding.h - padY * 0.2, fontPxBase * 0.22);
+      ctx.fill();
+      ctx.restore();
+    } else if (id === "underline-bar") {
+      const barH = Math.max(3, fontPxBase * 0.14);
+      const y = sliding.y + sliding.h * 0.34;
+      ctx.save();
+      ctx.fillStyle = "#F04E37";
+      drawRoundedRect(ctx, sliding.x, y, sliding.w, barH, barH / 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (id === "wave-line") {
+      const y = sliding.y + sliding.h * 0.38;
+      drawWave(ctx, sliding.x, y, sliding.w, "#FACC15", Math.max(2.5, fontPxBase * 0.08));
+    } else if (id === "ring-focus") {
+      const ringP = activeIndex >= 0 ? clamp01((timeSec - getWordProgress(cue, activeIndex, timeSec).start) / 0.12) : 1;
+      drawRing(ctx, sliding.x, sliding.y, sliding.w, sliding.h, "#34D399", ringP);
+    } else if (id === "bracket-focus") {
+      drawBrackets(ctx, sliding.x, sliding.y, sliding.w, sliding.h, "#38BDF8");
+    } else if (id === "pill-pop") {
+      const padX = fontPxBase * 0.28;
+      const padY = fontPxBase * 0.16;
+      const t = activeIndex >= 0 ? clamp01((timeSec - getWordProgress(cue, activeIndex, timeSec).start) / 0.12) : 1;
+      const sc = 0.92 + 0.08 * easeOutCubic(t);
+      ctx.save();
+      ctx.translate(sliding.x + sliding.w / 2, sliding.y);
+      ctx.scale(sc, sc);
+      ctx.translate(-(sliding.x + sliding.w / 2), -sliding.y);
+      ctx.fillStyle = "#FFFFFF";
+      drawRoundedRect(ctx, sliding.x - padX, sliding.y - sliding.h / 2 + padY * 0.2, sliding.w + padX * 2, sliding.h - padY * 0.2, sliding.h * 0.45);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  // Per-token rendering.
   lines.forEach((line, lineIndex) => {
+    const spaceW = line.tokens.length > 1 ? (line.total - line.widths.reduce((a, b) => a + b, 0)) / (line.tokens.length - 1) : 0;
     let x = width / 2 - line.total / 2;
     const y = anchorY + lineIndex * lineHeight;
     line.tokens.forEach((token, i) => {
-      const wordOrdinal = line.wordOrdinals[i];
-      globalWordOrdinal = Math.max(globalWordOrdinal, wordOrdinal);
-      const isActive = style.wordHighlight && activeIndex === wordOrdinal;
-      const isRevealed = wordOrdinal <= revealCount;
+      const ordinal = line.wordOrdinals[i];
+      const isActive = style.wordHighlight && activeIndex === ordinal;
       const tokenW = line.widths[i];
+      const wp = getWordProgress(cue, ordinal, timeSec);
 
       ctx.save();
+      ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
-      if (animation === "typewriter" && !isRevealed) {
-        ctx.globalAlpha = 0;
-      }
 
-      const baseText = preset.textColor || "#FFFFFF";
+      // Default styling
       let fill: string | CanvasGradient = baseText;
-      const stroke = preset.strokeColor || "rgba(0,0,0,0.9)";
-      let strokeW = Math.max(4, fontPx * ((preset.mode === "hormozi" || preset.mode === "mrbeast") ? 0.16 : 0.12));
+      let stroke = "transparent";
+      let strokeW = 0;
       let shadowColor = "transparent";
-      let shadowBlur = anim.blurPx;
+      let shadowBlur = 0;
       let shadowOffsetY = 0;
+      let alpha = 1;
+      let scale = 1;
+      let offsetY = 0;
+      let skewX = 0;
 
-      if (preset.mode === "neon" || preset.mode === "glow" || preset.mode === "gradient" || preset.id === "neon-pop") {
-        shadowColor = highlight;
-        shadowBlur = Math.max(shadowBlur, fontPx * (preset.mode === "neon" || preset.id === "neon-pop" ? 0.45 : 0.28));
-      }
-      if (preset.mode === "hormozi" || preset.mode === "mrbeast") {
-        shadowColor = "rgba(0,0,0,0.85)";
-        shadowBlur = Math.max(shadowBlur, fontPx * 0.08);
-        shadowOffsetY = Math.max(2, fontPx * 0.04);
-      }
-
-      // Preset-specific tweaks
-      if (preset.id === "clean-outline") {
-        strokeW = Math.max(3, fontPx * 0.08);
-      }
-      if (preset.id === "gradient-pop") {
-        const g = ctx.createLinearGradient(0, y - fontPx / 2, 0, y + fontPx / 2);
-        g.addColorStop(0, preset.textColor || "#FFFFFF");
-        g.addColorStop(1, highlight);
-        fill = g;
-      }
-      if (preset.mode === "gradient" && preset.id !== "gradient-pop") {
-        const g = ctx.createLinearGradient(0, y - fontPx / 2, 0, y + fontPx / 2);
-        g.addColorStop(0, preset.textColor || "#FDBA74");
-        g.addColorStop(1, highlight);
-        fill = g;
-      }
-
-      if (isActive) {
-        if (preset.mode === "karaoke" || (preset.mode as string) === "highlight-box" || preset.mode === "pill") {
-          const padX = fontPx * 0.12;
-          const padY = fontPx * 0.08;
-          ctx.fillStyle = highlight;
-          const radius = preset.mode === "pill" ? fontPx * 0.35 : fontPx * 0.1;
-          const bx = x - padX;
-          const by = y - lineHeight / 2 + padY;
-          const bw = tokenW + padX * 2;
-          const bh = lineHeight - padY * 2;
-          ctx.beginPath();
-          ctx.roundRect(bx, by, bw, bh, radius);
-          ctx.fill();
-          fill = preset.activeTextColor || "#111111";
-          strokeW = 0;
-        } else if (preset.mode === "mrbeast") {
-          const padX = fontPx * 0.12;
-          const padY = fontPx * 0.08;
-          ctx.fillStyle = highlight;
-          ctx.fillRect(x - padX, y - lineHeight / 2 + padY, tokenW + padX * 2, lineHeight - padY * 2);
-          fill = preset.activeTextColor || "#000000";
-          strokeW = 0;
+      if (id === "punch-box") {
+        fill = isActive ? "#FFFFFF" : "#FFFFFF";
+        shadowColor = "rgba(0,0,0,0.35)";
+        shadowBlur = fontPxBase * 0.06;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.03);
+      } else if (id === "mint-grow") {
+        fill = isActive ? "#34D399" : "#FFFFFF";
+        stroke = "#111111";
+        strokeW = Math.max(2, fontPxBase * 0.06);
+        shadowColor = "rgba(0,0,0,0.45)";
+        shadowBlur = fontPxBase * 0.08;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.04);
+        if (isActive) {
+          const t = easeOutCubic(clamp01((timeSec - wp.start) / 0.12));
+          scale = 1 + 0.12 * t;
+        }
+      } else if (id === "fat-drop") {
+        stroke = "#18181B";
+        strokeW = Math.max(4, fontPxBase * 0.16);
+        shadowColor = "rgba(0,0,0,0.35)";
+        shadowBlur = fontPxBase * 0.06;
+        shadowOffsetY = Math.max(2, fontPxBase * 0.06);
+        if (isActive) {
+          const g = ctx.createLinearGradient(0, y - fontPxBase / 2, 0, y + fontPxBase / 2);
+          g.addColorStop(0, "#F97316");
+          g.addColorStop(1, "#FACC15");
+          fill = g;
         } else {
-          fill = preset.activeTextColor || highlight;
+          fill = "#FFFFFF";
+        }
+        // Heavy spring bounce drop-in per word as it becomes active/recent.
+        const appearStart = wp.start;
+        const local = (timeSec - appearStart) / 0.32;
+        if (local >= 0 && local < 1) {
+          // spring-ish: drop then overshoot
+          const s = local;
+          offsetY = (1 - easeOutCubic(Math.min(1, s * 1.4))) * -18 + Math.sin(s * Math.PI) * 4;
+          scale = 0.9 + 0.12 * easeOutCubic(Math.min(1, s * 1.2)) - 0.02 * Math.sin(s * Math.PI * 1.2);
+        }
+      } else if (id === "sport-slant") {
+        fill = isActive ? "#FACC15" : "#FFFFFF";
+        stroke = "rgba(0,0,0,0.35)";
+        strokeW = Math.max(1, fontPxBase * 0.02);
+        shadowColor = "rgba(0,0,0,0.7)";
+        shadowBlur = fontPxBase * 0.1;
+        shadowOffsetY = Math.max(3, fontPxBase * 0.1);
+        skewX = -0.176; // ~ -10deg
+      } else if (id === "color-cycle") {
+        fill = isActive ? colorCycle(ordinal) : "#FFFFFF";
+        stroke = "#111111";
+        strokeW = Math.max(3, fontPxBase * 0.12);
+        shadowColor = "rgba(0,0,0,0.25)";
+        shadowBlur = fontPxBase * 0.04;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.03);
+      } else if (id === "hollow-fill") {
+        if (isActive) {
+          fill = "#EC4899";
+          stroke = "rgba(0,0,0,0.35)";
+          strokeW = Math.max(1.5, fontPxBase * 0.03);
+          shadowColor = "rgba(0,0,0,0.55)";
+          shadowBlur = fontPxBase * 0.1;
+          shadowOffsetY = Math.max(2, fontPxBase * 0.05);
+        } else {
+          // Outline only: transparent fill, white stroke.
+          fill = "rgba(0,0,0,0)";
+          stroke = "#FFFFFF";
+          strokeW = Math.max(2, fontPxBase * 0.055);
+        }
+      } else if (id === "ring-focus") {
+        fill = "#FFFFFF";
+        shadowColor = "rgba(0,0,0,0.35)";
+        shadowBlur = fontPxBase * 0.06;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.03);
+      } else if (id === "bracket-focus") {
+        fill = isActive ? "#FFFFFF" : "#9CA3AF";
+        shadowColor = "rgba(0,0,0,0.25)";
+        shadowBlur = fontPxBase * 0.04;
+      } else if (id === "wave-line" || id === "underline-bar") {
+        fill = "#FFFFFF";
+        shadowColor = "rgba(0,0,0,0.35)";
+        shadowBlur = fontPxBase * 0.06;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.03);
+      } else if (id === "pill-pop") {
+        fill = isActive ? "#111827" : "#FFFFFF";
+        shadowColor = isActive ? "transparent" : "rgba(0,0,0,0.35)";
+        shadowBlur = isActive ? 0 : fontPxBase * 0.06;
+        shadowOffsetY = isActive ? 0 : Math.max(1, fontPxBase * 0.03);
+      } else if (id === "soft-focus") {
+        // Each word fades in from blur(4px) to sharp in sequence.
+        const start = wp.start;
+        const p = clamp01((timeSec - start) / 0.22);
+        alpha = 0.35 + 0.65 * p;
+        shadowColor = "rgba(0,0,0,0.45)";
+        // Approximate blur-to-sharp by drawing soft shadow and reducing as it sharpens.
+        shadowBlur = (1 - p) * 4 + fontPxBase * 0.04;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.02);
+        fill = "rgba(255,255,255,0.92)";
+      } else if (id === "aurora-word") {
+        fill = "#FFFFFF";
+        shadowColor = "rgba(0,0,0,0.3)";
+        shadowBlur = fontPxBase * 0.06;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.03);
+        if (isActive) {
+          const g = ctx.createLinearGradient(x, y - fontPxBase / 2, x + tokenW, y + fontPxBase / 2);
+          // purple-pink-amber gradient with subtle shimmer sweep
+          const shift = (Math.sin(timeSec * 4) + 1) / 2 * 0.15;
+          g.addColorStop(clamp01(0 + shift), "#8B5CF6");
+          g.addColorStop(clamp01(0.5 + shift * 0.5), "#EC4899");
+          g.addColorStop(1, "#F59E0B");
+          fill = g;
+        }
+      } else if (id === "serif-story") {
+        // Emphasis word is the longest word in the line (or one a user marks).
+        const lineTokens = line.tokens;
+        let longestIdx = 0;
+        for (let j = 1; j < lineTokens.length; j++) if (lineTokens[j].length > lineTokens[longestIdx].length) longestIdx = j;
+        const isEmphasis = i === longestIdx;
+        if (isEmphasis && !indic) {
+          ctx.font = `italic 600 ${Math.round(fontPxBase * 1.18)}px Georgia, "Times New Roman", ${fontFamily}`;
+        } else {
+          ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
+        }
+        fill = "#FFFFFF";
+        shadowColor = "rgba(0,0,0,0.35)";
+        shadowBlur = fontPxBase * 0.05;
+        shadowOffsetY = Math.max(1, fontPxBase * 0.02);
+        // Fade and rise in.
+        const start = cue.start + (ordinal * 0.04);
+        const p = clamp01((timeSec - start) / 0.2);
+        alpha = p;
+        offsetY = (1 - easeOutCubic(p)) * 8;
+      } else if (id === "glow-word") {
+        fill = "#FFFFFF";
+        if (isActive) {
+          const pulse = 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(timeSec * 8));
+          shadowColor = `rgba(255,255,255,${0.8 * pulse})`;
+          shadowBlur = fontPxBase * 0.45 * pulse + fontPxBase * 0.15;
+          shadowOffsetY = 0;
+        } else {
+          shadowColor = "rgba(0,0,0,0.25)";
+          shadowBlur = fontPxBase * 0.04;
+          shadowOffsetY = 1;
         }
       }
 
-      ctx.shadowColor = shadowColor;
-      ctx.shadowBlur = shadowBlur;
-      ctx.shadowOffsetY = shadowOffsetY;
-      ctx.lineWidth = strokeW;
-      ctx.strokeStyle = stroke;
-      // For gradient fill, stroke first then fill.
-      if (strokeW > 0 && !(preset.mode === "gradient" && preset.id !== "gradient-pop")) {
-        ctx.strokeText(token, x, y);
-      } else if (strokeW > 0 && preset.id === "gradient-pop") {
-        ctx.strokeText(token, x, y);
+
+      const cx = x + tokenW / 2;
+      const cy = y;
+      ctx.translate(cx, cy + offsetY);
+      if (skewX) ctx.transform(1, 0, skewX, 1, 0, 0);
+      if (scale !== 1) ctx.scale(scale, scale);
+      ctx.translate(-cx, -cy);
+
+      // For soft-focus blur simulation, draw a faint blurred pass first.
+      if (id === "soft-focus") {
+        const p = clamp01((timeSec - wp.start) / 0.22);
+        if (p < 1) {
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.25;
+          ctx.filter = `blur(${((1 - p) * 4).toFixed(2)}px)`;
+          ctx.fillStyle = fill;
+          ctx.fillText(token, x, y);
+          ctx.filter = "none";
+          ctx.restore();
+        }
       }
-      ctx.shadowColor = "transparent"; // avoid double-shadowing fill
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-      // reapply shadow for fill on neon/glow
-      if (preset.mode === "neon" || preset.mode === "glow" || preset.id === "neon-pop") {
-        ctx.shadowColor = shadowColor;
-        ctx.shadowBlur = Math.max(anim.blurPx, fontPx * (preset.mode === "neon" || preset.id === "neon-pop" ? 0.45 : 0.28));
+
+      // Special: hollow-fill inactive uses stroke-only.
+      if (id === "hollow-fill" && !isActive) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = strokeW;
+        ctx.strokeStyle = stroke;
+        ctx.strokeText(token, x, y);
+        ctx.restore();
+      } else {
+        drawToken(ctx, token, x, y, { fill, stroke, strokeWidth: strokeW, shadowColor, shadowBlur, shadowOffsetY, alpha });
       }
-      ctx.fillStyle = fill;
-      ctx.fillText(token, x, y);
+
+      // Glow-word: add an extra glow pass for active word.
+      if (id === "glow-word" && isActive) {
+        const pulse = 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(timeSec * 8));
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.shadowColor = `rgba(255,255,255,${0.9 * pulse})`;
+        ctx.shadowBlur = fontPxBase * 0.45;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(token, x, y);
+        ctx.restore();
+      }
+
       ctx.restore();
       x += tokenW + (i < line.tokens.length - 1 ? spaceW : 0);
     });
   });
 
-  ctx.restore();
   ctx.restore();
 }

@@ -1104,34 +1104,33 @@ function StudioApp() {
             <p className={styles.sectionSub}>Pick a look, then fine-tune it.</p>
           </div>
         </div>
-        {(["Clean", "Pop"] as const).map((group) => (
-          <div key={group} className={styles.templateGroup}>
-            <p className={styles.templateGroupLabel}>{group}</p>
-            <div className={styles.templateGrid}>
-              {CAPTION_STYLE_PRESETS.filter((preset) => preset.group === group).map((preset) => (
-                <TemplateCard
-                  key={preset.id}
-                  preset={preset}
-                  selected={captionSettings.captionStyle === preset.id}
-                  onSelect={(captionStyle) => {
-                    const nextPreset = getCaptionStylePreset(captionStyle);
-                    setCaptionSettings((current) => ({
-                      ...current,
-                      captionStyle: nextPreset.id,
-                      wordHighlight: true,
-                      highlightColor: nextPreset.highlightColor,
-                      ...(nextPreset.position ? { position: nextPreset.position } : {}),
-                      ...(nextPreset.font ? { font: nextPreset.font } : {}),
-                      ...(nextPreset.fontSize ? { fontSize: Math.max(current.fontSize, nextPreset.fontSize) } : {}),
-                      ...(nextPreset.animation ? { animation: nextPreset.animation } : {}),
-                    }));
-                    if (nextPreset.mode === "hormozi" || nextPreset.mode === "mrbeast") setWordsPerLine(2);
-                  }}
-                />
-              ))}
-            </div>
+        <div className={styles.templateGroup}>
+          <p className={styles.templateGroupLabel}>Punchline</p>
+          <div className={styles.templateGrid}>
+            {CAPTION_STYLE_PRESETS.map((preset) => (
+              <TemplateCard
+                key={preset.id}
+                preset={preset}
+                selected={captionSettings.captionStyle === preset.id}
+                mode={mode}
+                onSelect={(captionStyle) => {
+                  const nextPreset = getCaptionStylePreset(captionStyle);
+                  setCaptionSettings((current) => ({
+                    ...current,
+                    captionStyle: nextPreset.id,
+                    wordHighlight: true,
+                    highlightColor: nextPreset.highlightColor,
+                    position: nextPreset.position,
+                    font: nextPreset.font,
+                    fontSize: nextPreset.fontSize,
+                    animation: nextPreset.animation,
+                  }));
+                  setWordsPerLine(nextPreset.wordsPerLine);
+                }}
+              />
+            ))}
           </div>
-        ))}
+        </div>
       </div>
 
       <div className={styles.panelSection}>

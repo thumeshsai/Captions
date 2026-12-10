@@ -56,6 +56,108 @@ export function cuesToSrt(cues: Cue[]): string {
     .join("\n\n");
 }
 
+function assColor(hex: string, alpha = "00"): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  const rgb = m ? m[1] : "FFFFFF";
+  const rr = rgb.slice(0, 2);
+  const gg = rgb.slice(2, 4);
+  const bb = rgb.slice(4, 6);
+  // ASS uses &HAABBGGRR
+  return `&H${alpha}${bb}${gg}${rr}`.toUpperCase();
+}
+
+function assTimestamp(seconds: number): string {
+  const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const s = Math.floor(safe % 60);
+  const cs = Math.floor(Math.round((safe % 1) * 1000) / 10); // centiseconds
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+type AssPresetMap = {
+  primary: string;
+  secondary: string;
+  outline: string;
+  back: string;
+  bold: number;
+  italic: number;
+  underline: number;
+  strikeOut: number;
+  scaleX: number;
+  scaleY: number;
+  spacing: number;
+  angle: number;
+  borderStyle: number;
+  outlineW: number;
+  shadow: number;
+  alignment: number;
+  marginV: number;
+};
+
+function assStyleForPreset(styleId: string): { name: string; style: AssPresetMap; note: string } {
+  // ASS fallback notes: gradients, glow, rings, brackets, blur, per-word animated boxes/shapes,
+  // and typewriter reveal cannot be represented faithfully in static ASS styles.
+  // We map to nearest colors/outline/bold/italic/skew/alignment.
+  const base: AssPresetMap = {
+    primary: assColor("#FFFFFF"), secondary: assColor("#FFFFFF"), outline: assColor("#000000"), back: assColor("#000000"),
+    bold: -1, italic: 0, underline: 0, strikeOut: 0, scaleX: 100, scaleY: 100, spacing: 0, angle: 0,
+    borderStyle: 1, outlineW: 2, shadow: 1, alignment: 2, marginV: 40,
+  };
+  const map: Record<string, { name: string; style: Partial<AssPresetMap>; note: string }> = {
+    "punch-box": { name: "PunchBox", style: { primary: assColor("#FFFFFF"), outline: assColor("#F04E37"), outlineW: 3, bold: -1 }, note: "Fallback: coral word box/slide approximated as coral outline." },
+    "mint-grow": { name: "MintGrow", style: { primary: assColor("#FFFFFF"), secondary: assColor("#34D399"), outline: assColor("#111111"), outlineW: 2, bold: -1 }, note: "Fallback: active-word grow/color timing not represented; static mint secondary color." },
+    "fat-drop": { name: "FatDrop", style: { primary: assColor("#FFFFFF"), outline: assColor("#18181B"), outlineW: 4, shadow: 2, bold: -1 }, note: "Fallback: gradient fill and bounce/drop animation not representable in ASS." },
+    "sport-slant": { name: "SportSlant", style: { primary: assColor("#FFFFFF"), secondary: assColor("#FACC15"), outline: assColor("#111111"), outlineW: 2, shadow: 2, angle: 10, bold: -1 }, note: "Approximation: skew represented as angle/italic-like slant feel; per-word yellow timing not represented." },
+    "color-cycle": { name: "ColorCycle", style: { primary: assColor("#FFFFFF"), secondary: assColor("#10B981"), outline: assColor("#111111"), outlineW: 3, bold: -1 }, note: "Fallback: 3-color per-word cycle not representable; static green secondary." },
+    "hollow-fill": { name: "HollowFill", style: { primary: assColor("#FFFFFF"), outline: assColor("#EC4899"), outlineW: 2, bold: -1 }, note: "Fallback: hollow-to-fill per-word transition not representable in ASS." },
+    "one-word": { name: "OneWord", style: { primary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 1, shadow: 1, bold: -1, alignment: 5, marginV: 0 }, note: "Fallback: one-word-at-a-time sequencing/punch-in not represented in static ASS." },
+    "ring-focus": { name: "RingFocus", style: { primary: assColor("#FFFFFF"), secondary: assColor("#34D399"), outline: assColor("#000000"), outlineW: 1, shadow: 1, bold: -1 }, note: "Fallback: hand-drawn ring shape/draw animation not representable in ASS." },
+    "bracket-focus": { name: "BracketFocus", style: { primary: assColor("#9CA3AF"), secondary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 1, shadow: 0, bold: -1 }, note: "Fallback: cyan corner brackets not representable in ASS." },
+    "wave-line": { name: "WaveLine", style: { primary: assColor("#FFFFFF"), secondary: assColor("#FACC15"), outline: assColor("#000000"), outlineW: 1, shadow: 1, underline: -1, bold: -1 }, note: "Fallback: squiggly moving underline approximated as plain underline." },
+    "underline-bar": { name: "UnderlineBar", style: { primary: assColor("#FFFFFF"), secondary: assColor("#F04E37"), outline: assColor("#000000"), outlineW: 1, shadow: 1, underline: -1, bold: -1 }, note: "Fallback: sliding coral bar approximated as plain underline." },
+    "pill-pop": { name: "PillPop", style: { primary: assColor("#FFFFFF"), secondary: assColor("#111827"), outline: assColor("#FFFFFF"), outlineW: 3, shadow: 0, bold: -1 }, note: "Fallback: rounded pill background/pop not representable in ASS." },
+    "soft-focus": { name: "SoftFocus", style: { primary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 0, shadow: 1, bold: 0 }, note: "Fallback: blur-to-sharp per-word animation not representable in ASS." },
+    "aurora-word": { name: "AuroraWord", style: { primary: assColor("#FFFFFF"), secondary: assColor("#EC4899"), outline: assColor("#000000"), outlineW: 2, shadow: 1, bold: -1 }, note: "Fallback: gradient fill/shimmer not representable in ASS." },
+    "serif-story": { name: "SerifStory", style: { primary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 0, shadow: 1, bold: 0, italic: 0 }, note: "Fallback: mixed sans/serif emphasis and rise animation not representable in static ASS." },
+    "hero-line": { name: "HeroLine", style: { primary: assColor("#FACC15"), secondary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 2, shadow: 2, bold: -1, alignment: 2 }, note: "Fallback: two-tier layout/split timing approximated as single styled line." },
+    "glow-word": { name: "GlowWord", style: { primary: assColor("#FFFFFF"), outline: assColor("#FFFFFF"), outlineW: 1, shadow: 2, bold: -1 }, note: "Fallback: soft pulsing glow not representable in ASS; white outline used." },
+    "line-chips": { name: "LineChips", style: { primary: assColor("#111827"), secondary: assColor("#F04E37"), outline: assColor("#FFFFFF"), outlineW: 4, shadow: 0, bold: -1 }, note: "Fallback: rounded chip boxes and per-line pop not representable in ASS." },
+    "terminal-type": { name: "TerminalType", style: { primary: assColor("#FFFFFF"), secondary: assColor("#34D399"), outline: assColor("#18181B"), outlineW: 3, shadow: 0, bold: 0 }, note: "Fallback: terminal box/prompt/cursor/typewriter timing not representable in static ASS; monospace font not enforced by style name." },
+    "cinema-line": { name: "CinemaLine", style: { primary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 0, shadow: 1, bold: 0, spacing: 2 }, note: "Placeholder design; gentle fade not representable in static ASS." },
+  };
+  const picked = map[styleId] ?? { name: "PunchBox", style: { primary: assColor("#FFFFFF"), outline: assColor("#F04E37"), outlineW: 3, bold: -1 }, note: "Fallback: default Punch Box mapping." };
+  return { name: picked.name, style: { ...base, ...picked.style }, note: picked.note };
+}
+
+export function cuesToAss(cues: Cue[], styleId = "punch-box"): string {
+  const items = normalizeCueTimes(cues);
+  const preset = getCaptionStylePreset(styleId);
+  const { name, style, note } = assStyleForPreset(preset.id);
+  const header = [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    "PlayResX: 1080",
+    "PlayResY: 1920",
+    "WrapStyle: 2",
+    "ScaledBorderAndShadow: yes",
+    `; Style mapping note: ${note}`,
+    "",
+    "[V4+ Styles]",
+    "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding",
+    `Style: ${name},Arial,58,${style.primary},${style.secondary},${style.outline},${style.back},${style.bold},${style.italic},${style.underline},${style.strikeOut},${style.scaleX},${style.scaleY},${style.spacing},${style.angle},${style.borderStyle},${style.outlineW},${style.shadow},${style.alignment},60,60,${style.marginV},1`,
+    "",
+    "[Events]",
+    "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
+  ];
+  const events = items.map((cue) => {
+    const text = (cue.text || "").replace(/\r?\n/g, "\\N").trim() || " ";
+    return `Dialogue: 0,${assTimestamp(cue.start)},${assTimestamp(cue.end)},${name},,0,0,0,,${text}`;
+  });
+  return [...header, ...events].join("\n");
+}
+
+
 export function transcriptFromCues(cues: Cue[]): string {
   return cues
     .map((cue) => cue.text.replace(/\s*\n\s*/g, " ").trim())
@@ -178,7 +280,7 @@ async function downloadVideoWithCaptionsMediaRecorder(
   const wasPaused = media.paused;
   const prevTime = media.currentTime;
   const prevMuted = media.muted;
-  const preset = getCaptionStylePreset(options.captionStyle ?? "standard");
+  const preset = getCaptionStylePreset(options.captionStyle ?? "punch-box");
   const position = options.position ?? "bottom";
   const highlight = options.highlightColor ?? preset.highlightColor;
   const wordHighlight = options.wordHighlight ?? true;
@@ -198,7 +300,7 @@ async function downloadVideoWithCaptionsMediaRecorder(
       fontSize: options.fontSize ?? 24,
       position,
       fontFamily,
-      captionStyleId: options.captionStyle ?? "standard",
+      captionStyleId: options.captionStyle ?? "punch-box",
       highlightColor: highlight,
       wordHighlight,
       animation,

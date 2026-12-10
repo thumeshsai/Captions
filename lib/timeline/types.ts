@@ -1,20 +1,30 @@
-﻿export type CaptionPosition = "bottom" | "middle" | "top";
+import type { WordsPerLine } from "@/lib/subtitles/types";
+
+export type CaptionPosition = "bottom" | "middle" | "top";
 
 export type CaptionFont = "noto" | "inter" | "jakarta" | "montserrat" | "poppins" | "bebas" | "mono" | "lucida";
 
-export type CaptionStyleMode =
-  | "standard"
-  | "karaoke"
-  | "hormozi"
-  | "mrbeast"
-  | "neon"
-  | "boxed"
-  | "outline"
-  | "underline"
-  | "pill"
-  | "glow"
-  | "gradient"
-  | "glass";
+export type CaptionStyleId =
+  | "punch-box"
+  | "mint-grow"
+  | "fat-drop"
+  | "sport-slant"
+  | "color-cycle"
+  | "hollow-fill"
+  | "one-word"
+  | "ring-focus"
+  | "bracket-focus"
+  | "wave-line"
+  | "underline-bar"
+  | "pill-pop"
+  | "soft-focus"
+  | "aurora-word"
+  | "serif-story"
+  | "hero-line"
+  | "glow-word"
+  | "line-chips"
+  | "terminal-type"
+  | "cinema-line";
 
 export type CaptionAnimation =
   | "none"
@@ -36,22 +46,22 @@ export type CaptionAnimation =
   | "text-3d";
 
 export type CaptionStylePreset = {
-  id: string;
+  id: CaptionStyleId;
   label: string;
   description: string;
-  group: "Clean" | "Pop";
-  mode: CaptionStyleMode;
+  group: "Punchline";
   highlightColor: string;
-  textColor?: string;
+  textColor: string;
   activeTextColor?: string;
   captionBg?: string;
   strokeColor?: string;
   uppercase?: boolean;
   weight?: number;
-  font?: CaptionFont;
-  position?: CaptionPosition;
-  fontSize?: number;
-  animation?: CaptionAnimation;
+  font: CaptionFont;
+  position: CaptionPosition;
+  fontSize: number;
+  animation: CaptionAnimation;
+  wordsPerLine: WordsPerLine;
 };
 
 export const CAPTION_ANIMATION_OPTIONS: { value: CaptionAnimation; label: string }[] = [
@@ -75,57 +85,37 @@ export const CAPTION_ANIMATION_OPTIONS: { value: CaptionAnimation; label: string
 ];
 
 export const CAPTION_STYLE_PRESETS: CaptionStylePreset[] = [
-  { id: "clean-dark", label: "Dark", description: "Readable captions on a dark bar.", group: "Clean", mode: "boxed", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", captionBg: "rgba(0,0,0,0.82)", font: "jakarta", position: "bottom", fontSize: 22, animation: "slide-up" },
-  { id: "clean-outline", label: "Outline", description: "Bold outline for busy backgrounds.", group: "Clean", mode: "outline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", strokeColor: "#000000", font: "montserrat", position: "bottom", fontSize: 24, weight: 800, animation: "fade" },
-  { id: "mono-type", label: "Mono Type", description: "Typewriter-style captions with a clean mono look.", group: "Clean", mode: "standard", highlightColor: "#F4C45A", textColor: "#FFFFFF", font: "mono", position: "bottom", fontSize: 22, weight: 700, animation: "typewriter" },
-  { id: "pure-white", label: "Pure White", description: "Pure white text with a clean, simple look.", group: "Clean", mode: "standard", highlightColor: "#FFFFFF", textColor: "#FFFFFF", captionBg: "transparent", font: "inter", position: "bottom", fontSize: 24, weight: 700, animation: "none" },
-  { id: "pure-lucida", label: "Pure Lucida", description: "Clean Lucida-style captions in pure white.", group: "Clean", mode: "standard", highlightColor: "#FFFFFF", textColor: "#FFFFFF", captionBg: "transparent", font: "lucida", position: "bottom", fontSize: 24, weight: 600, animation: "none" },
-  { id: "glass", label: "Glass", description: "Frosted glass caption pill with soft blur.", group: "Clean", mode: "glass", highlightColor: "#F4C45A", textColor: "#FFFFFF", captionBg: "rgba(20, 18, 16, 0.35)", font: "inter", position: "bottom", fontSize: 24, weight: 700, animation: "none" },
-
-  { id: "foil-editorial", label: "Foil Editorial", description: "Bold editorial look with a bright accent.", group: "Pop", mode: "hormozi", highlightColor: "#F9D84A", textColor: "#FFFFFF", strokeColor: "#111111", font: "montserrat", position: "middle", fontSize: 30, uppercase: true, weight: 900, animation: "pop-in" },
-  { id: "obsidian-frame", label: "Obsidian Frame", description: "High-contrast box style for punchy lines.", group: "Pop", mode: "boxed", highlightColor: "#E8D48A", textColor: "#F7F3E8", activeTextColor: "#E8D48A", captionBg: "rgba(12, 12, 12, 0.92)", strokeColor: "#E8D48A", font: "bebas", position: "middle", fontSize: 30, uppercase: true, weight: 800, animation: "pop-in" },
-  { id: "karaoke-gold", label: "Karaoke Gold", description: "Word-by-word highlight with golden energy.", group: "Pop", mode: "karaoke", highlightColor: "#F4C45A", textColor: "#FFFFFF", activeTextColor: "#111111", font: "montserrat", position: "bottom", fontSize: 26, weight: 800, animation: "karaoke-sweep" },
-  { id: "champagne-ribbon", label: "Champagne Ribbon", description: "Soft glow highlight with a premium finish.", group: "Pop", mode: "underline", highlightColor: "#F2D38A", textColor: "#FFF8E7", activeTextColor: "#F7E7B0", captionBg: "rgba(20, 18, 16, 0.45)", font: "poppins", position: "bottom", fontSize: 24, weight: 700, animation: "fade" },
-  { id: "neon-pop", label: "Neon Pop", description: "Electric glow for high-energy clips.", group: "Pop", mode: "neon", highlightColor: "#7CFF6B", textColor: "#DFFFE0", font: "montserrat", position: "middle", fontSize: 28, weight: 800, animation: "neon-glow" },
-  { id: "gradient-pop", label: "Gradient Pop", description: "Colorful gradient text with bounce.", group: "Pop", mode: "gradient", highlightColor: "#FFD166", textColor: "#FFFFFF", font: "poppins", position: "middle", fontSize: 28, weight: 800, animation: "bounce" },
+  { id: "punch-box", label: "Punch Box", description: "White words with a coral box that snaps to the active word.", group: "Punchline", highlightColor: "#F04E37", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", captionBg: "transparent", font: "montserrat", position: "bottom", fontSize: 28, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "mint-grow", label: "Mint Grow", description: "White words; the active word turns mint and grows.", group: "Punchline", highlightColor: "#34D399", textColor: "#FFFFFF", strokeColor: "#111111", font: "montserrat", position: "bottom", fontSize: 28, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "fat-drop", label: "Fat Drop", description: "Chunky words with an orange-yellow active pop and bounce.", group: "Punchline", highlightColor: "#FACC15", textColor: "#FFFFFF", strokeColor: "#18181B", font: "poppins", position: "bottom", fontSize: 30, weight: 800, uppercase: false, animation: "bounce", wordsPerLine: 3 },
+  { id: "sport-slant", label: "Sport Slant", description: "Forward-slanted white words turning golden on the active word.", group: "Punchline", highlightColor: "#FACC15", textColor: "#FFFFFF", strokeColor: "#111111", font: "montserrat", position: "bottom", fontSize: 28, weight: 900, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "color-cycle", label: "Color Cycle", description: "Each active word cycles through green, coral, and yellow.", group: "Punchline", highlightColor: "#10B981", textColor: "#FFFFFF", strokeColor: "#111111", font: "poppins", position: "bottom", fontSize: 28, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "hollow-fill", label: "Hollow Fill", description: "Outlined words that fill hot pink when active.", group: "Punchline", highlightColor: "#EC4899", textColor: "#FFFFFF", activeTextColor: "#EC4899", strokeColor: "#FFFFFF", font: "montserrat", position: "bottom", fontSize: 30, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "one-word", label: "One Word", description: "One big word at a time with a quick punch-in.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "montserrat", position: "middle", fontSize: 36, weight: 900, uppercase: true, animation: "pop-in", wordsPerLine: 1 },
+  { id: "ring-focus", label: "Ring Focus", description: "A mint hand-drawn ring circles the active word.", group: "Punchline", highlightColor: "#34D399", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 28, weight: 700, uppercase: false, animation: "none", wordsPerLine: 3 },
+  { id: "bracket-focus", label: "Bracket Focus", description: "Cyan corner brackets snap around the active word.", group: "Punchline", highlightColor: "#38BDF8", textColor: "#9CA3AF", activeTextColor: "#FFFFFF", font: "montserrat", position: "bottom", fontSize: 28, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "wave-line", label: "Wave Line", description: "A yellow squiggly underline glides under the active word.", group: "Punchline", highlightColor: "#FACC15", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 28, weight: 700, uppercase: false, animation: "none", wordsPerLine: 3 },
+  { id: "underline-bar", label: "Underline Bar", description: "A coral bar slides under the active word.", group: "Punchline", highlightColor: "#F04E37", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 28, weight: 700, uppercase: false, animation: "none", wordsPerLine: 3 },
+  { id: "pill-pop", label: "Pill Pop", description: "The active word pops inside a white pill.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#111827", captionBg: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 28, weight: 700, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
+  { id: "soft-focus", label: "Soft Focus", description: "Words fade from blur to sharp in sequence.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "rgba(255,255,255,0.85)", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 26, weight: 500, uppercase: false, animation: "blur-in", wordsPerLine: 3 },
+  { id: "aurora-word", label: "Aurora Word", description: "The active word fills with a purple-pink-amber gradient.", group: "Punchline", highlightColor: "#EC4899", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "montserrat", position: "bottom", fontSize: 30, weight: 900, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "serif-story", label: "Serif Story", description: "Clean white words with a serif emphasis that rises in.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 26, weight: 500, uppercase: false, animation: "fade", wordsPerLine: 3 },
+  { id: "hero-line", label: "Hero Line", description: "Small context on top, big golden hero line below.", group: "Punchline", highlightColor: "#FACC15", textColor: "#FFFFFF", activeTextColor: "#FACC15", font: "montserrat", position: "middle", fontSize: 28, weight: 800, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
+  { id: "glow-word", label: "Glow Word", description: "White words with a soft pulsing glow on the active word.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "montserrat", position: "bottom", fontSize: 28, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
+  { id: "line-chips", label: "Line Chips", description: "Each line pops as a white chip; the last line hits in coral.", group: "Punchline", highlightColor: "#F04E37", textColor: "#111827", activeTextColor: "#F04E37", captionBg: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 26, weight: 700, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
+  { id: "terminal-type", label: "Terminal Type", description: "Monospace terminal with a mint prompt and typing cursor.", group: "Punchline", highlightColor: "#34D399", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", captionBg: "rgba(24,24,27,0.85)", font: "mono", position: "bottom", fontSize: 24, weight: 500, uppercase: false, animation: "typewriter", wordsPerLine: 3 },
+  { id: "cinema-line", label: "Cinema Line", description: "Thin white cinematic line with a gentle fade.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 22, weight: 400, uppercase: false, animation: "fade", wordsPerLine: 3 },
 ];
 
-export const CAPTION_STYLE_PRESET_IDS = CAPTION_STYLE_PRESETS.map((preset) => preset.id) as [string, ...string[]];
+export const CAPTION_STYLE_PRESET_IDS = CAPTION_STYLE_PRESETS.map((preset) => preset.id) as [CaptionStyleId, ...CaptionStyleId[]];
 
-export const LEGACY_CAPTION_STYLE_ID_MAP: Record<string, string> = {
-  classic: "pure-white",
-  outline: "clean-outline",
-  underline: "champagne-ribbon",
-  boxed: "clean-dark",
-  "bold-punch": "foil-editorial",
-  "pop-box": "obsidian-frame",
-  "highlight-box": "karaoke-gold",
-  "clean-yellow": "pure-white",
-  "clean-classic": "pure-white",
-  "clean-minimal": "pure-white",
-  glow: "champagne-ribbon",
-  hormozi: "foil-editorial",
-  mrbeast: "obsidian-frame",
-  simple: "pure-white",
-  clean: "pure-white",
-  word: "pure-white",
-  pill: "karaoke-gold",
-  pop: "obsidian-frame",
-  mono: "mono-type",
-  neon: "neon-pop",
-  cyber: "neon-pop",
-  bubble: "karaoke-gold",
-  gradient: "gradient-pop",
-  typewriter: "mono-type",
-};
+const PUNCHLINE_IDS = new Set<string>(CAPTION_STYLE_PRESET_IDS);
 
-export function normalizeCaptionStyleId(value: unknown): string {
-  if (typeof value !== "string") return "pure-white";
-  const mapped = LEGACY_CAPTION_STYLE_ID_MAP[value] ?? value;
-  return CAPTION_STYLE_PRESETS.some((preset) => preset.id === mapped) ? mapped : "pure-white";
+export function normalizeCaptionStyleId(value: unknown): CaptionStyleId {
+  if (typeof value === "string" && PUNCHLINE_IDS.has(value)) return value as CaptionStyleId;
+  // Any unknown or old saved id maps to punch-box so existing localStorage sessions do not break.
+  return "punch-box";
 }
-
-export type CaptionStyleId = string;
 
 export type CaptionSettings = {
   fontSize: number;
@@ -175,13 +165,13 @@ export const CAPTION_FONT_STACK: Record<CaptionFont, string> = {
 };
 
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
-  fontSize: 24,
+  fontSize: 28,
   position: "bottom",
-  font: "inter",
-  highlightColor: "#F4C45A",
+  font: "montserrat",
+  highlightColor: "#F04E37",
   wordHighlight: true,
-  captionStyle: "pure-white",
-  animation: "pop-in",
+  captionStyle: "punch-box",
+  animation: "none",
 };
 
 export function getCaptionStylePreset(id: string): CaptionStylePreset {

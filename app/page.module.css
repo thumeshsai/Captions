@@ -724,7 +724,8 @@
   border-color: rgba(255,255,255,0.2);
   color: #f5f1eb;
 }
-.fontChipActive {
+.fontChipActive,
+.fontChipActive:hover {
   border-color: rgba(244,166,35,0.7);
   color: #f4a623;
   background: rgba(244,166,35,0.1);
