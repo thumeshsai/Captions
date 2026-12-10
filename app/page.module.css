@@ -910,3 +910,69 @@
   0%, 100% { transform: scale(0.96); opacity: 0.85; }
   50% { transform: scale(1.03); opacity: 1; }
 }
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+  .topActions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .brandText { gap: 6px; }
+}
+
+@media (max-width: 768px) {
+  .primaryButton,
+  .secondaryButton,
+  .generateButton,
+  .topSelect,
+  .styleDropdownButton {
+    min-height: 40px;
+  }
+  .topActions { gap: 8px; }
+  .topControl { min-height: 40px; }
+  .styleDropdownButton { min-width: 120px; }
+  .styleDropdownPopover { width: min(340px, calc(100vw - 24px)); right: auto; left: 0; }
+  .captionHeaderCard { align-items: flex-start; }
+  .sectionHead { flex-wrap: wrap; }
+  .emptyStageTitle { font-size: 24px; }
+  .emptyStageInner { padding: 18px; }
+  .stageMeta { width: 100%; flex-wrap: wrap; gap: 6px; }
+  .exportModal, .exportOptionsCard { padding: 18px; }
+}
+
+@media (max-width: 480px) {
+  .brandName { font-size: 16px; }
+  .topActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .topActions > * { min-width: 0; }
+  .topControl {
+    grid-column: span 2;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .styleDropdownButton { width: 100%; }
+  .styleDropdownPopover { width: 100%; left: 0; right: 0; }
+  .primaryButton,
+  .secondaryButton {
+    justify-content: center;
+    width: 100%;
+    padding: 0 10px;
+  }
+  .emptyStageTitle { font-size: 20px; }
+  .emptyStageText { font-size: 13px; }
+  .templateGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fontList { gap: 6px; }
+  .fontChip { min-height: 36px; padding: 0 10px; }
+  .exportModal { padding: 16px; }
+  .exportModalTitle { font-size: 20px; }
+}
+
+@media (max-width: 360px) {
+  .topActions { grid-template-columns: 1fr; }
+  .topControl { grid-column: span 1; }
+  .templateGrid { grid-template-columns: 1fr; }
+}

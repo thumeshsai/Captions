@@ -76,10 +76,16 @@
   flex-direction: column;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
+  .shell {
+    grid-template-columns: 280px minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 1024px) {
   .shell {
     grid-template-columns: 1fr;
-    grid-template-rows: 56px minmax(320px, auto) auto auto minmax(260px, auto);
+    grid-template-rows: auto minmax(320px, auto) auto auto minmax(260px, auto);
     grid-template-areas:
       "top"
       "stage"
@@ -94,10 +100,11 @@
   .topBar {
     position: sticky;
     top: 0;
-    z-index: 20;
+    z-index: 30;
     flex-wrap: wrap;
     height: auto;
     padding: 10px 14px;
+    gap: 10px;
   }
 
   .leftPanel,
@@ -109,8 +116,21 @@
     min-height: auto;
   }
 
+  .leftPanel { padding: 14px; }
+  .rightPanel { padding: 14px; }
+
   .stage {
-    min-height: 52dvh;
-    padding: 14px;
+    min-height: 48dvh;
+    padding: 12px;
   }
+}
+
+@media (max-width: 640px) {
+  .topBar { padding: 10px 12px; }
+  .stage { min-height: 42dvh; padding: 10px; }
+  .leftPanel, .rightPanel { padding: 12px; }
+}
+
+@media (max-width: 420px) {
+  .stage { min-height: 38dvh; padding: 8px; }
 }

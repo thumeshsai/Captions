@@ -228,3 +228,10 @@
   .timeReadout { min-width: 96px; font-size: 11px; }
   .zoomSlider { width: 72px; }
 }
+
+
+@media (max-width: 768px) {
+  .timelineRoot { min-width: 0; }
+  .toolbar { flex-wrap: wrap; gap: 8px; }
+  .tracks { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
