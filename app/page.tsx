@@ -31,18 +31,17 @@ import type { Cue, WordsPerLine } from "@/lib/subtitles/types";
 import { mergeCueWithNext, moveCue, nudgeCue, splitCue } from "@/lib/timeline/edit";
 import {
   CAPTION_ANIMATION_OPTIONS,
-  CAPTION_FONT_MIN,
   CAPTION_FONT_OPTIONS,
-  CAPTION_FONT_MAX,
   CAPTION_FONT_STACK,
-  CAPTION_POSITION_OPTIONS,
   CAPTION_STYLE_PRESETS,
+  DEFAULT_CAPTION_BOX,
   DEFAULT_CAPTION_SETTINGS,
+  clampCaptionBox,
   getCaptionStylePreset,
+  migrateCaptionBox,
   normalizeCaptionStyleId,
   type CaptionAnimation,
   type CaptionFont,
-  type CaptionPosition,
   type CaptionSettings,
 } from "@/lib/timeline/types";
 import { orchestrateTranscription, type TranscriptionProgress } from "@/lib/transcribe";
@@ -191,11 +190,17 @@ function readPersistedState(): PersistedState | null {
       captionSettings: {
         fontSize:
           typeof storedFontSize === "number" && Number.isFinite(storedFontSize)
-            ? Math.min(CAPTION_FONT_MAX, Math.max(CAPTION_FONT_MIN, storedFontSize))
+            ? Math.min(38, Math.max(18, storedFontSize))
             : DEFAULT_CAPTION_SETTINGS.fontSize,
-        position: CAPTION_POSITION_OPTIONS.some((item) => item.value === storedPosition)
-          ? (storedPosition as CaptionPosition)
+        position: (storedPosition === "top" || storedPosition === "middle" || storedPosition === "bottom")
+          ? storedPosition
           : DEFAULT_CAPTION_SETTINGS.position,
+        box: migrateCaptionBox({
+          box: (storedCaption as { box?: unknown } | undefined)?.box as { cx?: number; cy?: number; scale?: number } | undefined,
+          position: storedPosition,
+          fontSize: storedFontSize,
+          baseFontSize: getCaptionStylePreset(normalizeCaptionStyleId(storedCaption?.captionStyle)).fontSize,
+        }),
         font: CAPTION_FONT_OPTIONS.some((item) => item.value === storedFont)
           ? (storedFont as CaptionFont)
           : DEFAULT_CAPTION_SETTINGS.font,
@@ -798,7 +803,7 @@ function StudioApp() {
       }
       await downloadVideoWithCaptions(media, cues, selection.file.name, {
         fontSize: captionSettings.fontSize,
-        position: captionSettings.position,
+        box: captionSettings.box,
         captionStyle: captionSettings.captionStyle,
         highlightColor: captionSettings.highlightColor,
         wordHighlight: captionSettings.wordHighlight,
@@ -1088,6 +1093,7 @@ function StudioApp() {
             mediaRef={mediaRef}
             onPlayStateChange={setIsPlaying}
             onTimeUpdate={setPlayheadSec}
+            onCaptionBoxChange={(box) => setCaptionSettings((current) => ({ ...current, box: clampCaptionBox(box) }))}
           />
         </div>
       </div>
@@ -1120,10 +1126,9 @@ function StudioApp() {
                     captionStyle: nextPreset.id,
                     wordHighlight: true,
                     highlightColor: nextPreset.highlightColor,
-                    position: nextPreset.position,
                     font: nextPreset.font,
-                    fontSize: nextPreset.fontSize,
                     animation: nextPreset.animation,
+                    // Keep the user's box position/scale. Templates should not move/resize the caption.
                   }));
                   setWordsPerLine(nextPreset.wordsPerLine);
                 }}
@@ -1135,17 +1140,32 @@ function StudioApp() {
 
       <div className={styles.panelSection}>
         <p className={styles.sectionTitle}><SlidersHorizontal size={13} aria-hidden="true" /> Fine tune</p>
-        <label className={styles.field}>
-          <span>Size — {captionSettings.fontSize}px</span>
-          <input type="range" min={CAPTION_FONT_MIN} max={CAPTION_FONT_MAX} value={captionSettings.fontSize}
-            onChange={(event) => setCaptionSettings((current) => ({ ...current, fontSize: Number(event.target.value) }))} />
-        </label>
-        <label className={styles.field}>
-          <span>Position</span>
-          <select value={captionSettings.position} onChange={(event) => setCaptionSettings((current) => ({ ...current, position: event.target.value as CaptionPosition }))}>
-            {CAPTION_POSITION_OPTIONS.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}
-          </select>
-        </label>
+        <div className={styles.field}>
+          <span>Caption position</span>
+          <div className={styles.fontList}>
+            {(["top", "middle", "bottom"] as const).map((pos) => {
+              const cy = pos === "top" ? 0.15 : pos === "middle" ? 0.5 : 0.78;
+              const active = Math.abs(captionSettings.box.cy - cy) < 0.04;
+              return (
+                <button
+                  key={pos}
+                  type="button"
+                  className={`${styles.fontChip} ${active ? styles.fontChipActive : ""}`}
+                  onClick={() => setCaptionSettings((current) => ({ ...current, box: clampCaptionBox({ ...current.box, cy }) }))}
+                >
+                  {pos[0].toUpperCase() + pos.slice(1)}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className={styles.fontChip}
+              onClick={() => setCaptionSettings((current) => ({ ...current, box: { ...DEFAULT_CAPTION_BOX } }))}
+            >
+              Reset
+            </button>
+          </div>
+        </div>
 
         <label className={styles.field}>
           <span>Animation</span>

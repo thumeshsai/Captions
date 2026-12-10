@@ -220,6 +220,7 @@ function pickSupportedRecorderMime(): string {
 export type VideoExportOptions = {
   fontSize?: number;
   position?: "top" | "middle" | "bottom";
+  box?: { cx: number; cy: number; scale: number };
   captionStyle?: string;
   highlightColor?: string;
   wordHighlight?: boolean;
@@ -297,8 +298,9 @@ async function downloadVideoWithCaptionsMediaRecorder(
 
     const cue = activeCueAt(media.currentTime);
     renderCaptionFrame(ctx, cue ?? null, media.currentTime, {
-      fontSize: options.fontSize ?? 24,
+      fontSize: options.fontSize ?? 28,
       position,
+      box: options.box,
       fontFamily,
       captionStyleId: options.captionStyle ?? "punch-box",
       highlightColor: highlight,

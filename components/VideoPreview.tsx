@@ -5,7 +5,8 @@ import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { CaptionOverlay } from "./CaptionOverlay";
 import type { MediaSelection } from "@/lib/media/types";
 import type { Cue } from "@/lib/subtitles/types";
-import type { CaptionSettings } from "@/lib/timeline/types";
+import { clampCaptionBox, type CaptionBox, type CaptionSettings } from "@/lib/timeline/types";
+import type { CaptionBounds } from "@/lib/render/renderCaptionFrame";
 import styles from "./VideoPreview.module.css";
 
 export type SubtitleCue = {
@@ -42,6 +43,7 @@ export type VideoPreviewProps = {
   mediaRef?: RefObject<HTMLMediaElement | null>;
   onPlayStateChange?: (playing: boolean) => void;
   onTimeUpdate?: (timeSec: number) => void;
+  onCaptionBoxChange?: (box: CaptionBox) => void;
 };
 
 type VideoFrameElement = HTMLVideoElement & {
@@ -84,6 +86,7 @@ export function VideoPreview({
   mediaRef,
   onPlayStateChange,
   onTimeUpdate,
+  onCaptionBoxChange,
 }: VideoPreviewProps) {
   const internalVideoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -105,6 +108,17 @@ export function VideoPreview({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [capScale, setCapScale] = useState(1);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [captionBounds, setCaptionBounds] = useState<CaptionBounds | null>(null);
+  const [boxHovered, setBoxHovered] = useState(false);
+  const [boxFocused, setBoxFocused] = useState(false);
+  const [dragGuideX, setDragGuideX] = useState<number | null>(null);
+  const dragRef = useRef<null | {
+    kind: "move" | "nw" | "ne" | "sw" | "se";
+    startClientX: number;
+    startClientY: number;
+    startBox: CaptionBox;
+    startBounds: CaptionBounds | null;
+  }>(null);
 
   useEffect(() => {
     const el = resolvedRef.current;
@@ -271,6 +285,88 @@ export function VideoPreview({
   const progress = duration > 0 ? Math.min(100, (timeSec / duration) * 100) : 0;
 
   const activeSubtitle = !hasEditorCaptions ? findActiveSubtitle(genericSubtitles, timeSec) : null;
+  const captionBox = captionSettings?.box ?? { cx: 0.5, cy: 0.78, scale: 1 };
+  const boxVisible = Boolean(
+    hasEditorCaptions && onCaptionBoxChange && captionBounds && (!isPlaying || boxHovered || boxFocused)
+  );
+
+  const updateCaptionBox = (next: CaptionBox) => onCaptionBoxChange?.(clampCaptionBox(next));
+
+  const getFrameRect = () => frameRef.current?.getBoundingClientRect();
+
+  const handleBoxPointerDown = (e: React.PointerEvent<HTMLElement>, kind: "move" | "nw" | "ne" | "sw" | "se") => {
+    if (!onCaptionBoxChange) return;
+    dragRef.current = { kind, startClientX: e.clientX, startClientY: e.clientY, startBox: captionBox, startBounds: captionBounds };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleBoxPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    const rect = getFrameRect();
+    if (!drag || !rect || !onCaptionBoxChange) return;
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (drag.kind === "move") {
+      const next = { ...drag.startBox, cx: drag.startBox.cx + dx / rect.width, cy: drag.startBox.cy + dy / rect.height };
+      const snap = 8 / Math.max(1, rect.width);
+      if (Math.abs(next.cx - 0.5) < snap) { next.cx = 0.5; setDragGuideX(0.5); } else { setDragGuideX(null); }
+      // clamp so whole box stays inside frame
+      if (drag.startBounds) {
+        const halfW = (drag.startBounds.w / rect.width) / 2;
+        const halfH = (drag.startBounds.h / rect.height) / 2;
+        next.cx = Math.min(1 - halfW, Math.max(halfW, next.cx));
+        next.cy = Math.min(1 - halfH, Math.max(halfH, next.cy));
+      } else {
+        next.cx = Math.min(0.98, Math.max(0.02, next.cx));
+        next.cy = Math.min(0.98, Math.max(0.02, next.cy));
+      }
+      updateCaptionBox(next);
+    } else {
+      // scale around center using diagonal distance from center
+      const b = drag.startBounds;
+      const centerX = rect.left + drag.startBox.cx * rect.width;
+      const centerY = rect.top + drag.startBox.cy * rect.height;
+      const startDist = Math.max(10, Math.hypot(drag.startClientX - centerX, drag.startClientY - centerY));
+      const curDist = Math.max(10, Math.hypot(e.clientX - centerX, e.clientY - centerY));
+      const nextScale = Math.min(3, Math.max(0.4, drag.startBox.scale * (curDist / startDist)));
+      const next = { ...drag.startBox, scale: nextScale };
+      // clamp so box stays inside frame (approx using start bounds scaled)
+      if (b) {
+        const factor = nextScale / Math.max(0.01, drag.startBox.scale);
+        const halfW = ((b.w * factor) / rect.width) / 2;
+        const halfH = ((b.h * factor) / rect.height) / 2;
+        next.cx = Math.min(1 - halfW, Math.max(halfW, next.cx));
+        next.cy = Math.min(1 - halfH, Math.max(halfH, next.cy));
+      }
+      setDragGuideX(null);
+      updateCaptionBox(next);
+    }
+  };
+
+  const handleBoxPointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    if (dragRef.current) {
+      dragRef.current = null;
+      setDragGuideX(null);
+      try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+    }
+  };
+
+  const handleBoxKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onCaptionBoxChange) return;
+    const step = e.shiftKey ? 0.05 : 0.01;
+    const next = { ...captionBox };
+    if (e.key === "ArrowLeft") { next.cx -= step; e.preventDefault(); }
+    else if (e.key === "ArrowRight") { next.cx += step; e.preventDefault(); }
+    else if (e.key === "ArrowUp") { next.cy -= step; e.preventDefault(); }
+    else if (e.key === "ArrowDown") { next.cy += step; e.preventDefault(); }
+    else if (e.key === "+" || e.key === "=") { next.scale = Math.min(3, next.scale + 0.05); e.preventDefault(); }
+    else if (e.key === "-" || e.key === "_") { next.scale = Math.max(0.4, next.scale - 0.05); e.preventDefault(); }
+    else if (e.key === "Escape") { (e.currentTarget as HTMLDivElement).blur(); return; }
+    else return;
+    updateCaptionBox(next);
+  };
   const subtitleBoxStyle: CSSProperties = {
     backgroundColor: subtitleStyle?.backgroundColor ?? "#ffffff",
     color: subtitleStyle?.color ?? "#111111",
@@ -317,25 +413,54 @@ export function VideoPreview({
           )}
 
           {hasEditorCaptions ? (
-            <div
-              className={styles.captionScaler}
-              style={{
-                width: BASE_FRAME_WIDTH,
-                height: BASE_FRAME_HEIGHT,
-                transform: `scale(${capScale})`,
-              }}
-            >
-              <CaptionOverlay
-                cues={cues as Cue[]}
-                timeSec={timeSec}
-                settings={captionSettings as CaptionSettings}
-              />
-            </div>
+            <CaptionOverlay
+              cues={cues as Cue[]}
+              timeSec={timeSec}
+              settings={captionSettings as CaptionSettings}
+              onBounds={setCaptionBounds}
+            />
           ) : activeSubtitle ? (
             <div className={styles.subtitleWrap} style={{ bottom: subtitleStyle?.bottom ?? "16%" }} aria-live="polite">
               <div className={styles.subtitle} style={subtitleBoxStyle}>{activeSubtitle.text}</div>
             </div>
           ) : null}
+
+          {hasEditorCaptions && onCaptionBoxChange && captionBounds && (
+            <div
+              className={styles.captionBoxLayer}
+              onMouseEnter={() => setBoxHovered(true)}
+              onMouseLeave={() => { if (!dragRef.current) setBoxHovered(false); }}
+            >
+              {boxVisible && dragGuideX !== null && <div className={styles.snapGuideV} style={{ left: `${dragGuideX * 100}%` }} />}
+              <div
+                className={`${styles.captionBox} ${boxVisible ? styles.captionBoxVisible : styles.captionBoxHidden}`}
+                style={{ left: captionBounds.x, top: captionBounds.y, width: captionBounds.w, height: captionBounds.h }}
+                tabIndex={0}
+                role="group"
+                aria-label="Caption position and size. Drag to move. Drag corners to resize. Arrow keys nudge."
+                onPointerDown={(e) => handleBoxPointerDown(e, "move")}
+                onPointerMove={handleBoxPointerMove}
+                onPointerUp={handleBoxPointerUp}
+                onPointerCancel={handleBoxPointerUp}
+                onKeyDown={handleBoxKeyDown}
+                onFocus={() => setBoxFocused(true)}
+                onBlur={() => setBoxFocused(false)}
+              >
+                {(["nw","ne","sw","se"] as const).map((corner) => (
+                  <button
+                    key={corner}
+                    type="button"
+                    className={`${styles.captionHandle} ${styles[`handle_${corner}`] ?? ""}`}
+                    aria-label={`Resize caption box ${corner}`}
+                    onPointerDown={(e) => handleBoxPointerDown(e, corner)}
+                    onPointerMove={handleBoxPointerMove}
+                    onPointerUp={handleBoxPointerUp}
+                    onPointerCancel={handleBoxPointerUp}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {loadError && <div className={styles.error}>{loadError}</div>}
         </div>

@@ -2,6 +2,43 @@ import type { WordsPerLine } from "@/lib/subtitles/types";
 
 export type CaptionPosition = "bottom" | "middle" | "top";
 
+export type CaptionBox = {
+  /** Center X of the text block as a fraction (0..1) of the video frame. */
+  cx: number;
+  /** Center Y of the text block as a fraction (0..1) of the video frame. */
+  cy: number;
+  /** Multiplier on the preset font size (1 = default). */
+  scale: number;
+};
+
+export const DEFAULT_CAPTION_BOX: CaptionBox = { cx: 0.5, cy: 0.78, scale: 1 };
+export const CAPTION_BOX_SCALE_MIN = 0.4;
+export const CAPTION_BOX_SCALE_MAX = 3;
+
+export function clampCaptionBox(box: Partial<CaptionBox> | null | undefined): CaptionBox {
+  const scale = Math.min(CAPTION_BOX_SCALE_MAX, Math.max(CAPTION_BOX_SCALE_MIN, Number(box?.scale ?? DEFAULT_CAPTION_BOX.scale)));
+  const cx = Math.min(0.98, Math.max(0.02, Number(box?.cx ?? DEFAULT_CAPTION_BOX.cx)));
+  const cy = Math.min(0.98, Math.max(0.02, Number(box?.cy ?? DEFAULT_CAPTION_BOX.cy)));
+  return {
+    cx: Number.isFinite(cx) ? cx : DEFAULT_CAPTION_BOX.cx,
+    cy: Number.isFinite(cy) ? cy : DEFAULT_CAPTION_BOX.cy,
+    scale: Number.isFinite(scale) ? scale : DEFAULT_CAPTION_BOX.scale,
+  };
+}
+
+export function migrateCaptionBox(input: { box?: Partial<CaptionBox> | null; position?: unknown; fontSize?: unknown; baseFontSize?: number }): CaptionBox {
+  if (input.box && typeof input.box === "object") {
+    const b = input.box as Partial<CaptionBox>;
+    if (typeof b.cx === "number" || typeof b.cy === "number" || typeof b.scale === "number") return clampCaptionBox(b);
+  }
+  const position = input.position === "top" ? "top" : input.position === "middle" ? "middle" : "bottom";
+  const cy = position === "top" ? 0.15 : position === "middle" ? 0.5 : 0.78;
+  const base = typeof input.baseFontSize === "number" && input.baseFontSize > 0 ? input.baseFontSize : 28;
+  const old = typeof input.fontSize === "number" && Number.isFinite(input.fontSize) ? input.fontSize : base;
+  const scale = Math.min(CAPTION_BOX_SCALE_MAX, Math.max(CAPTION_BOX_SCALE_MIN, old / base));
+  return clampCaptionBox({ cx: 0.5, cy, scale });
+}
+
 export type CaptionFont = "noto" | "inter" | "jakarta" | "montserrat" | "poppins" | "bebas" | "mono" | "lucida";
 
 export type CaptionStyleId =
@@ -118,8 +155,12 @@ export function normalizeCaptionStyleId(value: unknown): CaptionStyleId {
 }
 
 export type CaptionSettings = {
+  /** Base font size (preset/default). Kept for migration/compat. */
   fontSize: number;
+  /** Legacy position. Kept for migration/compat. */
   position: CaptionPosition;
+  /** Caption box (center + scale) in video-frame fractions. */
+  box: CaptionBox;
   font: CaptionFont;
   highlightColor: string;
   wordHighlight: boolean;
@@ -167,6 +208,7 @@ export const CAPTION_FONT_STACK: Record<CaptionFont, string> = {
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
   fontSize: 28,
   position: "bottom",
+  box: { ...DEFAULT_CAPTION_BOX },
   font: "montserrat",
   highlightColor: "#F04E37",
   wordHighlight: true,

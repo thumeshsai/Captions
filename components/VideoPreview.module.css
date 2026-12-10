@@ -397,3 +397,61 @@
     height: auto;
   }
 }
+
+/* Caption bounding box editor */
+.captionBoxLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.captionBox {
+  position: absolute;
+  border: 1.5px dashed rgba(255, 255, 255, 0.95);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.35);
+  background: rgba(255,255,255,0.02);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+  outline: none;
+  box-sizing: border-box;
+}
+.captionBox:focus-visible { outline: 2px solid #f4a623; outline-offset: 2px; }
+.captionBoxHidden { opacity: 0; pointer-events: none; }
+.captionBoxVisible { opacity: 1; }
+.captionHandle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid rgba(0,0,0,0.5);
+  background: #fff;
+  touch-action: none;
+}
+.handle_nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.handle_ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.handle_sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.handle_se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+/* larger hit area */
+.captionHandle::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 32px; height: 32px;
+  transform: translate(-50%, -50%);
+}
+:fullscreen .captionHandle::after,
+.player:-webkit-full-screen .captionHandle::after,
+.fakeFs .captionHandle::after {
+  width: 44px; height: 44px;
+}
+.snapGuideV {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 1px;
+  background: rgba(244, 166, 35, 0.95);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
+  pointer-events: none;
+}

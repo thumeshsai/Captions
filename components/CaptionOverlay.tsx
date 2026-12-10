@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { renderCaptionFrame } from "@/lib/render/renderCaptionFrame";
+import { renderCaptionFrame, measureCaptionBounds, type CaptionBounds } from "@/lib/render/renderCaptionFrame";
 import type { Cue } from "@/lib/subtitles/types";
 import { findActiveCue } from "@/lib/timeline/edit";
 import {
@@ -15,15 +15,18 @@ type CaptionOverlayProps = {
   cues: Cue[];
   timeSec: number;
   settings: CaptionSettings;
+  onBounds?: (bounds: CaptionBounds | null) => void;
 };
 
 export function CaptionOverlay({
   cues,
   timeSec,
   settings,
+  onBounds,
 }: CaptionOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const active = findActiveCue(cues, timeSec);
+  const boundsCue = active ?? cues.find((c) => c.start > timeSec) ?? cues[cues.length - 1] ?? null;
 
   const fontFamily = CAPTION_FONT_STACK[settings.font] ?? "sans-serif";
 
@@ -84,22 +87,19 @@ export function CaptionOverlay({
       // Draw using CSS-pixel coordinates.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      renderCaptionFrame(
-        ctx,
-        active ?? null,
-        timeSec,
-        {
-          fontSize: settings.fontSize,
-          position: settings.position,
-          fontFamily: resolvedFontFamily,
-          captionStyleId: settings.captionStyle,
-          highlightColor: settings.highlightColor,
-          wordHighlight: settings.wordHighlight,
-          animation: settings.animation,
-        },
-        width,
-        height,
-      );
+      const style = {
+        fontSize: settings.fontSize,
+        position: settings.position,
+        box: settings.box,
+        fontFamily: resolvedFontFamily,
+        captionStyleId: settings.captionStyle,
+        highlightColor: settings.highlightColor,
+        wordHighlight: settings.wordHighlight,
+        animation: settings.animation,
+      };
+      renderCaptionFrame(ctx, active ?? null, timeSec, style, width, height);
+      const measured = measureCaptionBounds(ctx, (active ?? boundsCue)?.text || "Caption", style, width, height);
+      onBounds?.(measured);
     };
 
     draw();
@@ -114,9 +114,9 @@ export function CaptionOverlay({
     return () => {
       resizeObserver?.disconnect();
     };
-  }, [active, timeSec, settings, resolvedFontFamily]);
+  }, [active, boundsCue, timeSec, settings, resolvedFontFamily, onBounds]);
 
-  if (!active) return null;
+  // Keep canvas mounted so bounds can be reported even when no cue is active.
 
   return (
     <div

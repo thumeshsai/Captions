@@ -43,7 +43,7 @@ describe("renderCaptionFrame helpers", () => {
     }, 400, 300);
     expect(layout.lines.length).toBeGreaterThan(1);
     for (const line of layout.lines) {
-      expect(line.total).toBeLessThanOrEqual(400 * 0.84 + 1);
+      expect(line.total).toBeLessThanOrEqual(400 * 0.9 + 1);
     }
   });
 

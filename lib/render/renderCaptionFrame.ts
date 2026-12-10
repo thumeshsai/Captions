@@ -3,14 +3,17 @@ import type { Cue } from "../subtitles/types";
 import { getCaptionStylePreset, type CaptionStylePreset } from "../timeline/types";
 
 export type RenderCaptionStyle = {
-  fontSize: number; // UI setting (e.g. 24). Rendered as fontSize * 0.0022 * width.
-  position: "top" | "middle" | "bottom";
+  fontSize: number; // base font size (e.g. 28). Effective size is baseFont * (box.scale ?? 1) * 0.0022 * width.
+  position?: "top" | "middle" | "bottom";
+  box?: { cx: number; cy: number; scale: number };
   fontFamily: string; // resolved CSS font-family string
   captionStyleId: string;
   highlightColor: string;
   wordHighlight: boolean;
   animation: string;
 };
+
+export type CaptionBounds = { x: number; y: number; w: number; h: number };
 
 export type CaptionLayoutLine = {
   tokens: string[];
@@ -129,6 +132,57 @@ function normalizedWords(cue: Cue, preset: CaptionStylePreset): string[] {
   );
 }
 
+function getBaseLayout(text: string, style: RenderCaptionStyle, preset: CaptionStylePreset, width: number, height: number, ctx: CanvasRenderingContext2D) {
+  const indic = isIndicText(text);
+  const upper = !!preset.uppercase && !indic;
+  const scale = Math.min(3, Math.max(0.4, style.box?.scale ?? 1));
+  const baseFont = style.fontSize || preset.fontSize || 28;
+  const fontPx = Math.max(10, baseFont * scale * 0.0022 * width);
+  const lineHeight = fontPx * (indic ? 1.45 : 1.35);
+  const weight = preset.weight ?? 700;
+  // Fixed wrap width (about 90%) measured before scaling in layout units.
+  const maxWidth = width * 0.9;
+  ctx.save();
+  ctx.font = `${weight} ${fontPx}px ${style.fontFamily}`;
+  const cueWords = segmentWords(text);
+  const renderWords = (cueWords.length ? cueWords : text.split(/\s+/).filter(Boolean)).map((t) => (upper ? t.toUpperCase() : t));
+  const lines = buildLines(ctx, renderWords, maxWidth);
+  ctx.restore();
+  const totalTextH = Math.max(lineHeight, lines.length * lineHeight);
+  const cx = style.box?.cx ?? 0.5;
+  const cy = style.box?.cy ?? (style.position === "top" ? 0.15 : style.position === "middle" ? 0.5 : 0.78);
+  let anchorY = cy * height - totalTextH / 2 + lineHeight / 2;
+  // clamp block inside frame
+  const top = anchorY - lineHeight / 2;
+  const bottom = top + totalTextH;
+  if (top < 4) anchorY += (4 - top);
+  if (bottom > height - 4) anchorY -= (bottom - (height - 4));
+  return { indic, upper, fontPx, lineHeight, weight, maxWidth, lines, totalTextH, anchorY, cx, cy, scale, renderWords };
+}
+
+export function measureCaptionBounds(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  style: RenderCaptionStyle,
+  width: number,
+  height: number,
+): CaptionBounds {
+  const preset = getCaptionStylePreset(style.captionStyleId);
+  const layout = getBaseLayout(text || "Caption", style, preset, width, height, ctx);
+  const { lines, lineHeight, totalTextH, anchorY, cx, fontPx } = layout;
+  const maxLineW = lines.reduce((m, l) => Math.max(m, l.total), 0);
+  // Include padding/stroke/shadow extents (approx, practical).
+  const padX = fontPx * 0.55;
+  const padY = fontPx * 0.35;
+  const shadow = fontPx * 0.25;
+  return {
+    x: cx * width - maxLineW / 2 - padX - shadow,
+    y: anchorY - lineHeight / 2 - padY - shadow,
+    w: maxLineW + padX * 2 + shadow * 2,
+    h: totalTextH + padY * 2 + shadow * 2,
+  };
+}
+
 export function measureCaptionLayout(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -137,23 +191,8 @@ export function measureCaptionLayout(
   height: number,
 ): CaptionLayout {
   const preset = getCaptionStylePreset(style.captionStyleId);
-  const indic = isIndicText(text);
-  const upper = !!preset.uppercase && !indic;
-  const fontPx = Math.max(10, style.fontSize * 0.0022 * width);
-  const lineHeight = fontPx * (indic ? 1.45 : 1.4);
-  const weight = preset.weight ?? 700;
-  ctx.save();
-  ctx.font = `${weight} ${fontPx}px ${style.fontFamily}`;
-  const cueWords = segmentWords(text);
-  const renderWords = (cueWords.length ? cueWords : text.split(/\s+/).filter(Boolean)).map((t) => (upper ? t.toUpperCase() : t));
-  const maxWidth = width * 0.84;
-  const lines = buildLines(ctx, renderWords, maxWidth);
-  ctx.restore();
-  const totalTextH = Math.max(lineHeight, lines.length * lineHeight);
-  let anchorY = height - height * 0.07 - totalTextH / 2;
-  if (style.position === "top") anchorY = height * 0.07 + lineHeight / 2;
-  if (style.position === "middle") anchorY = height * 0.5 - totalTextH / 2 + lineHeight / 2;
-  return { lines, lineHeight, totalTextH, anchorY, maxWidth, fontPx };
+  const l = getBaseLayout(text, style, preset, width, height, ctx);
+  return { lines: l.lines, lineHeight: l.lineHeight, totalTextH: l.totalTextH, anchorY: l.anchorY, maxWidth: l.maxWidth, fontPx: l.fontPx };
 }
 
 function buildLines(ctx: CanvasRenderingContext2D, tokens: string[], maxWidth: number): CaptionLayoutLine[] {
@@ -356,22 +395,17 @@ export function renderCaptionFrame(
   style: RenderCaptionStyle,
   width: number,
   height: number,
-): void {
-  if (!cue) return;
+): CaptionBounds | null {
+  if (!cue) return null;
   const rawText = cue.text || "";
-  if (!rawText.trim()) return;
+  if (!rawText.trim()) return null;
 
   const preset = getCaptionStylePreset(style.captionStyleId);
-  const indic = isIndicText(rawText);
   const id = preset.id;
-  // Language rules: skip uppercase/letter-spacing/italic for Indic scripts.
-  const upper = !!preset.uppercase && !indic;
-  const fontPxBase = Math.max(10, style.fontSize * 0.0022 * width);
-  const lineHeight = fontPxBase * (indic ? 1.45 : 1.35);
-  const weight = preset.weight ?? 700;
+  const layout = getBaseLayout(rawText, style, preset, width, height, ctx);
+  const { indic, fontPx: fontPxBase, lineHeight, weight, lines, totalTextH, anchorY, cx } = layout;
   const fontFamily = style.fontFamily;
   const baseText = preset.textColor || "#FFFFFF";
-  const maxWidth = width * 0.84;
 
   ctx.save();
   ctx.textAlign = "left";
@@ -384,13 +418,13 @@ export function renderCaptionFrame(
     const active = style.wordHighlight ? findHighlightIndex(aligned, timeSec) : Math.max(0, words.length - 1);
     const idx = active !== null && active >= 0 ? Math.min(active, words.length - 1) : 0;
     const token = words[idx] || "";
-    if (!token) { ctx.restore(); return; }
+    if (!token) { ctx.restore(); return null; }
     const onePx = Math.max(fontPxBase, fontPxBase * 1.35);
     const fitted = fitFontSize(ctx, token, 900, fontFamily, width * 0.86, onePx, Math.max(12, onePx * 0.5));
     ctx.font = `900 ${fitted}px ${fontFamily}`;
     const w = ctx.measureText(token).width;
-    const x = width / 2 - w / 2;
-    const y = style.position === "top" ? height * 0.18 : style.position === "middle" ? height * 0.5 : height * 0.8;
+    const x = cx * width - w / 2;
+    const y = (style.box?.cy ?? (style.position === "top" ? 0.18 : style.position === "middle" ? 0.5 : 0.8)) * height;
     const p = getWordProgress(cue, idx, timeSec);
     const punch = 0.92 + 0.08 * easeOutCubic(clamp01((timeSec - p.start) / 0.12));
     const alpha = clamp01((timeSec - p.start) / 0.08);
@@ -402,7 +436,7 @@ export function renderCaptionFrame(
     drawToken(ctx, token, x, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.55)", shadowBlur: Math.max(2, fitted * 0.06), shadowOffsetY: Math.max(1, fitted * 0.03) });
     ctx.restore();
     ctx.restore();
-    return;
+    return null;
   }
 
   // Hero line: split cue into top context and hero (last 1-2 words).
@@ -414,7 +448,7 @@ export function renderCaptionFrame(
     const heroText = words.slice(Math.max(0, n - heroCount)).join(" ");
     const topPx = Math.max(10, fontPxBase * 0.62);
     const heroPx = Math.max(12, fontPxBase * 1.45);
-    const centerY = style.position === "top" ? height * 0.24 : style.position === "middle" ? height * 0.56 : height * 0.74;
+    const centerY = (style.box?.cy ?? (style.position === "top" ? 0.24 : style.position === "middle" ? 0.56 : 0.74)) * height;
     const elapsed = Math.max(0, timeSec - cue.start);
     const topAlpha = clamp01(elapsed / 0.18);
     const heroT = clamp01((elapsed - 0.08) / 0.18);
@@ -425,7 +459,7 @@ export function renderCaptionFrame(
       ctx.font = `600 ${topPx}px ${fontFamily}`;
       const tw = ctx.measureText(topText).width;
       ctx.globalAlpha = topAlpha;
-      drawToken(ctx, topText, width / 2 - tw / 2, centerY - heroPx * 0.55, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: topPx * 0.08, shadowOffsetY: 1, alpha: 1 });
+      drawToken(ctx, topText, cx * width - tw / 2, centerY - heroPx * 0.55, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: topPx * 0.08, shadowOffsetY: 1, alpha: 1 });
       ctx.restore();
     }
     if (heroText) {
@@ -436,14 +470,14 @@ export function renderCaptionFrame(
       const hw = ctx.measureText(heroText).width;
       ctx.globalAlpha = heroAlpha;
       const heroCy = centerY + fitted * 0.22;
-      ctx.translate(width / 2, heroCy);
+      ctx.translate(cx * width, heroCy);
       ctx.scale(heroScale, heroScale);
-      ctx.translate(-width / 2, -heroCy);
-      drawToken(ctx, heroText, width / 2 - hw / 2, heroCy, { fill: "#FACC15", stroke: "rgba(0,0,0,0.25)", strokeWidth: Math.max(1, fitted * 0.02), shadowColor: "rgba(0,0,0,0.55)", shadowBlur: fitted * 0.1, shadowOffsetY: Math.max(2, fitted * 0.04) });
+      ctx.translate(-cx * width, -heroCy);
+      drawToken(ctx, heroText, cx * width - hw / 2, heroCy, { fill: "#FACC15", stroke: "rgba(0,0,0,0.25)", strokeWidth: Math.max(1, fitted * 0.02), shadowColor: "rgba(0,0,0,0.55)", shadowBlur: fitted * 0.1, shadowOffsetY: Math.max(2, fitted * 0.04) });
       ctx.restore();
     }
     ctx.restore();
-    return;
+    return null;
   }
 
   // Terminal type: dark box, mint ">" prompt, typed chars, block cursor.
@@ -471,31 +505,31 @@ export function renderCaptionFrame(
     // compute how many chars consumed by previous lines
     const lineHe = termPx * (indic ? 1.5 : 1.45);
     const boxH = linesText.length * lineHe + termPx * 0.9;
-    const boxW = Math.min(width * 0.84, Math.max(...linesText.map((l) => ctx.measureText(l).width), 0) + promptW + termPx * 1.2);
-    const boxX = width / 2 - boxW / 2;
-    const boxY = (style.position === "top" ? height * 0.14 : style.position === "middle" ? height * 0.5 - boxH / 2 : height - height * 0.1 - boxH);
+    const termBoxW = Math.min(width * 0.9, Math.max(...linesText.map((l) => ctx.measureText(l).width), 0) + promptW + termPx * 1.2);
+    const termBoxX = cx * width - termBoxW / 2;
+    const termBoxY = (style.box?.cy ?? (style.position === "top" ? 0.2 : style.position === "middle" ? 0.5 : 0.78)) * height - boxH / 2;
     ctx.save();
     ctx.fillStyle = "rgba(24,24,27,0.85)";
-    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, termPx * 0.28);
+    drawRoundedRect(ctx, termBoxX, termBoxY, termBoxW, boxH, termPx * 0.28);
     ctx.fill();
     ctx.font = `500 ${termPx}px ${monoFamily}`;
     let consumed = 0;
-    let cursorX = boxX + termPx * 0.6 + promptW;
-    let cursorY = boxY + termPx * 0.55;
+    let cursorX = termBoxX + termPx * 0.6 + promptW;
+    let cursorY = termBoxY + termPx * 0.55;
     for (let li = 0; li < linesText.length; li++) {
       const lt = linesText[li];
-      const y = boxY + termPx * 0.55 + li * lineHe;
+      const y = termBoxY + termPx * 0.55 + li * lineHe;
       // prompt
       ctx.fillStyle = "#34D399";
-      ctx.fillText(prompt, boxX + termPx * 0.6, y);
+      ctx.fillText(prompt, termBoxX + termPx * 0.6, y);
       const lineChars = splitGraphemes(lt);
       const remaining = shown - consumed;
       const visibleInLine = Math.max(0, Math.min(lineChars.length, remaining));
       const visibleText = lineChars.slice(0, visibleInLine).join("");
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillText(visibleText, boxX + termPx * 0.6 + promptW, y);
+      ctx.fillText(visibleText, termBoxX + termPx * 0.6 + promptW, y);
       if (shown >= consumed && shown <= consumed + lineChars.length) {
-        cursorX = boxX + termPx * 0.6 + promptW + ctx.measureText(visibleText).width;
+        cursorX = termBoxX + termPx * 0.6 + promptW + ctx.measureText(visibleText).width;
         cursorY = y;
       }
       consumed += lineChars.length;
@@ -504,8 +538,8 @@ export function renderCaptionFrame(
     }
     if (shown >= totalChars) {
       const last = linesText[linesText.length - 1] ?? "";
-      cursorX = boxX + termPx * 0.6 + promptW + ctx.measureText(last).width;
-      cursorY = boxY + termPx * 0.55 + (linesText.length - 1) * lineHe;
+      cursorX = termBoxX + termPx * 0.6 + promptW + ctx.measureText(last).width;
+      cursorY = termBoxY + termPx * 0.55 + (linesText.length - 1) * lineHe;
     }
     // block cursor
     const cursorOn = Math.floor(timeSec * 2) % 2 === 0 || shown < totalChars;
@@ -515,19 +549,15 @@ export function renderCaptionFrame(
     }
     ctx.restore();
     ctx.restore();
-    return;
+    return null;
   }
 
   // Generic word layout for remaining styles.
-  const words = normalizedWords(cue, preset);
-  const displayWords = words.map((t) => (upper ? t.toUpperCase() : t));
-  ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
-  const lines = buildLines(ctx, displayWords, maxWidth);
-  if (lines.length === 0) { ctx.restore(); return; }
-
+  const displayWords = layout.renderWords;
   // Serif Story: emphasis word is the longest word in the line (or one a user marks).
   // Re-measure with the actual emphasis font so layout matches rendering.
   if (id === "serif-story" && !indic) {
+    ctx.save();
     for (const line of lines) {
       let longestIdx = 0;
       for (let j = 1; j < line.tokens.length; j++) {
@@ -540,12 +570,11 @@ export function renderCaptionFrame(
       const spaceW = ctx.measureText(" ").width;
       line.total = line.widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, line.tokens.length - 1);
     }
+    ctx.restore();
   }
-  const totalTextH = lines.length * lineHeight;
-  let anchorY = height - height * 0.1 - totalTextH / 2;
-  if (style.position === "top") anchorY = height * 0.1 + lineHeight / 2;
-  if (style.position === "middle") anchorY = height * 0.52 - totalTextH / 2 + lineHeight / 2;
-  const rects = collectWordRects(lines, width / 2, anchorY, lineHeight);
+  if (lines.length === 0) { ctx.restore(); return null; }
+  // anchorY/totalTextH come from shared layout (box-centered).
+  const rects = collectWordRects(lines, cx * width, anchorY, lineHeight);
   const activeIndexRaw = style.wordHighlight ? findHighlightIndex(alignCueWords(cue), timeSec) : null;
   const activeIndex = activeIndexRaw ?? -1;
   const activeRect = activeIndex >= 0 ? getActiveRect(rects, activeIndex) : null;
@@ -565,7 +594,7 @@ export function renderCaptionFrame(
       const y = ay + li * lineHeight;
       // Simulate wide letter spacing for non-Indic by drawing grapheme-by-grapheme.
       const lineText = line.tokens.join(" ");
-      const centerX = width / 2;
+      const centerX = cx * width;
       if (indic) {
         const tw = ctx.measureText(lineText).width;
         drawToken(ctx, lineText, centerX - tw / 2, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 });
@@ -582,7 +611,7 @@ export function renderCaptionFrame(
     });
     ctx.restore();
     ctx.restore();
-    return;
+    return null;
   }
 
   // line-chips: each line as white rounded chip; last line text coral.
@@ -622,7 +651,7 @@ export function renderCaptionFrame(
       ctx.restore();
     });
     ctx.restore();
-    return;
+    return null;
   }
 
   // Draw sliding background/shape for styles that need it.
@@ -669,7 +698,7 @@ export function renderCaptionFrame(
   // Per-token rendering.
   lines.forEach((line, lineIndex) => {
     const spaceW = line.tokens.length > 1 ? (line.total - line.widths.reduce((a, b) => a + b, 0)) / (line.tokens.length - 1) : 0;
-    let x = width / 2 - line.total / 2;
+    let x = cx * width - line.total / 2;
     const y = anchorY + lineIndex * lineHeight;
     line.tokens.forEach((token, i) => {
       const ordinal = line.wordOrdinals[i];
@@ -891,4 +920,13 @@ export function renderCaptionFrame(
   });
 
   ctx.restore();
+  const maxLineW = lines.reduce((m, l) => Math.max(m, l.total), 0);
+  const padX = fontPxBase * 0.4;
+  const padY = fontPxBase * 0.25;
+  return {
+    x: cx * width - maxLineW / 2 - padX,
+    y: anchorY - lineHeight / 2 - padY,
+    w: maxLineW + padX * 2,
+    h: totalTextH + padY * 2,
+  };
 }
