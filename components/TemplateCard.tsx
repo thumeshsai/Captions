@@ -83,6 +83,22 @@ function Preview({ preset, mode }: { preset: CaptionStylePreset; mode: Transcrib
   if (id === "terminal-type") {
     return <span className={`${styles.sample} ${styles.boxed}`} style={{ fontFamily: "ui-monospace, SFMono-Regular, monospace", background: "rgba(24,24,27,0.85)", color: "#FFFFFF", fontSize: "9cqw" }}><span style={{ color: "#34D399" }}>&gt; </span><span>{a} {b}</span><span style={{ color: "#34D399" }}>▋</span></span>;
   }
+  if (id === "tight-grotesk") {
+    const indic = /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/.test(`${a} ${b}`);
+    return <span className={styles.sample} style={{ flexDirection: "column", gap: 4 }}>
+      <span style={common({
+        color: "#FFFFFF",
+        fontFamily: "var(--font-space-grotesk), var(--font-hind-guntur), var(--font-noto-telugu), system-ui, sans-serif",
+        fontWeight: 600,
+        letterSpacing: indic ? "0em" : "-0.065em",
+        lineHeight: indic ? 1.45 : 0.96,
+        textShadow: "none",
+        textTransform: "none",
+      })}>
+        <span style={{ color: "#FFFFFF" }}>{a} {b}</span>
+      </span>
+    </span>;
+  }
   // cinema-line (placeholder design)
   return <span className={styles.sample} style={{ letterSpacing: "0.18em", fontWeight: 400, textShadow: "0 2px 10px rgba(0,0,0,0.45)" }}><span style={common({ fontWeight: 400 })}>{a} {b}</span></span>;
 }

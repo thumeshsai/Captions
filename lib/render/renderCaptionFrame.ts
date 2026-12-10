@@ -132,13 +132,35 @@ function normalizedWords(cue: Cue, preset: CaptionStylePreset): string[] {
   );
 }
 
+function getIndicForLine(text: string): boolean {
+  return /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/.test(text);
+}
+
+function tightGroteskLetterSpacingPx(fontPx: number, lineText: string): number {
+  // Letter-spacing must be -0.065em ONLY for Latin script. For Indic, force 0.
+  if (getIndicForLine(lineText)) return 0;
+  // For Latin text below 24px effective size, relax to -0.03em.
+  const em = fontPx < 24 ? -0.03 : -0.065;
+  return em * fontPx;
+}
+
 function getBaseLayout(text: string, style: RenderCaptionStyle, preset: CaptionStylePreset, width: number, height: number, ctx: CanvasRenderingContext2D) {
   const indic = isIndicText(text);
   const upper = !!preset.uppercase && !indic;
-  const scale = Math.min(3, Math.max(0.4, style.box?.scale ?? 1));
+  const boxScale = Math.min(3, Math.max(0.4, style.box?.scale ?? 1));
   const baseFont = style.fontSize || preset.fontSize || 28;
-  const fontPx = Math.max(10, baseFont * scale * 0.0022 * width);
-  const lineHeight = fontPx * (indic ? 1.45 : 1.35);
+  let fontPx = Math.max(10, baseFont * boxScale * 0.0022 * width);
+  let lineHeight = fontPx * (indic ? 1.45 : 1.35);
+
+  if (preset.id === "tight-grotesk") {
+    // Fluid size: clamp(38, 5% of frame width, 70) in px at 1080px reference, scaled by frameWidth/1080, then multiplied by box scale.
+    const ref = Math.min(70, Math.max(38, width * 0.05)); // 5% of frame width, clamped 38..70
+    fontPx = ref * (width / 1080) * boxScale;
+    // keep readable minimum
+    fontPx = Math.max(10, fontPx);
+    lineHeight = fontPx * (indic ? 1.45 : 0.96);
+  }
+
   const weight = preset.weight ?? 700;
   // Fixed wrap width (about 90%) measured before scaling in layout units.
   const maxWidth = width * 0.9;
@@ -146,7 +168,15 @@ function getBaseLayout(text: string, style: RenderCaptionStyle, preset: CaptionS
   ctx.font = `${weight} ${fontPx}px ${style.fontFamily}`;
   const cueWords = segmentWords(text);
   const renderWords = (cueWords.length ? cueWords : text.split(/\s+/).filter(Boolean)).map((t) => (upper ? t.toUpperCase() : t));
+  const anyCtx = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  const prevLS = anyCtx.letterSpacing;
+  if (preset.id === "tight-grotesk" && !indic && "letterSpacing" in ctx) {
+    // Measure with the same spacing used for drawing (Latin only; per-line handled approximately).
+    const ls = tightGroteskLetterSpacingPx(fontPx, renderWords.join(" "));
+    anyCtx.letterSpacing = `${ls}px`;
+  }
   const lines = buildLines(ctx, renderWords, maxWidth);
+  if ("letterSpacing" in ctx) anyCtx.letterSpacing = prevLS ?? "0px";
   ctx.restore();
   const totalTextH = Math.max(lineHeight, lines.length * lineHeight);
   const cx = style.box?.cx ?? 0.5;
@@ -157,7 +187,7 @@ function getBaseLayout(text: string, style: RenderCaptionStyle, preset: CaptionS
   const bottom = top + totalTextH;
   if (top < 4) anchorY += (4 - top);
   if (bottom > height - 4) anchorY -= (bottom - (height - 4));
-  return { indic, upper, fontPx, lineHeight, weight, maxWidth, lines, totalTextH, anchorY, cx, cy, scale, renderWords };
+  return { indic, upper, fontPx, lineHeight, weight, maxWidth, lines, totalTextH, anchorY, cx, cy, scale: boxScale, renderWords };
 }
 
 export function measureCaptionBounds(
@@ -700,6 +730,8 @@ export function renderCaptionFrame(
     const spaceW = line.tokens.length > 1 ? (line.total - line.widths.reduce((a, b) => a + b, 0)) / (line.tokens.length - 1) : 0;
     let x = cx * width - line.total / 2;
     const y = anchorY + lineIndex * lineHeight;
+    const lineText = line.tokens.join(" ");
+    const lineLetterSpacingPx = id === "tight-grotesk" ? tightGroteskLetterSpacingPx(fontPxBase, lineText) : 0;
     line.tokens.forEach((token, i) => {
       const ordinal = line.wordOrdinals[i];
       const isActive = style.wordHighlight && activeIndex === ordinal;
@@ -866,6 +898,15 @@ export function renderCaptionFrame(
           shadowBlur = fontPxBase * 0.04;
           shadowOffsetY = 1;
         }
+      } else if (id === "tight-grotesk") {
+        // Tight Grotesk: plain static style. All words identical (#FFFFFF, full opacity), no animation/highlight/shadow treatment.
+        // wordHighlight/highlightColor are intentionally ignored for this style (kept in settings).
+        fill = "#FFFFFF";
+        stroke = "transparent";
+        strokeW = 0;
+        shadowColor = "transparent";
+        shadowBlur = 0;
+        shadowOffsetY = 0;
       }
 
 
@@ -899,7 +940,29 @@ export function renderCaptionFrame(
         ctx.strokeText(token, x, y);
         ctx.restore();
       } else {
-        drawToken(ctx, token, x, y, { fill, stroke, strokeWidth: strokeW, shadowColor, shadowBlur, shadowOffsetY, alpha });
+        if (id === "tight-grotesk" && lineLetterSpacingPx !== 0) {
+          // Guard for browsers without ctx.letterSpacing: fall back to manual character spacing.
+          const anyCtx = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+          const prevLetterSpacing = anyCtx.letterSpacing;
+          if ("letterSpacing" in ctx) {
+            anyCtx.letterSpacing = `${lineLetterSpacingPx}px`;
+            drawToken(ctx, token, x, y, { fill, stroke, strokeWidth: strokeW, shadowColor, shadowBlur, shadowOffsetY, alpha });
+            anyCtx.letterSpacing = prevLetterSpacing ?? "0px";
+          } else {
+            // Manual spacing fallback.
+            const chars = Array.from(token);
+            let cxp = x;
+            chars.forEach((ch, ci) => {
+              drawToken(ctx, ch, cxp, y, { fill, stroke, strokeWidth: strokeW, shadowColor, shadowBlur, shadowOffsetY, alpha });
+              cxp += (ctx as CanvasRenderingContext2D).measureText(ch).width + lineLetterSpacingPx;
+            });
+          }
+        } else {
+          // Reset letterSpacing so it does not leak into other styles.
+          const anyCtx = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+          if ("letterSpacing" in ctx && anyCtx.letterSpacing && anyCtx.letterSpacing !== "0px") anyCtx.letterSpacing = "0px";
+          drawToken(ctx, token, x, y, { fill, stroke, strokeWidth: strokeW, shadowColor, shadowBlur, shadowOffsetY, alpha });
+        }
       }
 
       // Glow-word: add an extra glow pass for active word.

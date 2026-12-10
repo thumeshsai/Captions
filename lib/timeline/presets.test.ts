@@ -29,8 +29,10 @@ const PUNCHLINE_IDS = [
 
 describe("caption style presets", () => {
   it("exposes the 20 Punchline presets in order", () => {
-    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual(PUNCHLINE_IDS);
-    expect(new Set(CAPTION_STYLE_PRESETS.map((p) => p.group))).toEqual(new Set(["Punchline"]));
+    const punchline = CAPTION_STYLE_PRESETS.filter((p) => p.group === "Punchline");
+    expect(punchline.map((p) => p.id)).toEqual(PUNCHLINE_IDS);
+    // Tight Grotesk is an additional Clean preset.
+    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual([...PUNCHLINE_IDS, "tight-grotesk"]);
   });
 
   it("gives every preset required defaults", () => {

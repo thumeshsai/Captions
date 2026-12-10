@@ -29,3 +29,13 @@
 .top {
   inset: 0;
 }
+
+
+/* Tight Grotesk (reference/preview parity; canvas renderer is source of truth) */
+.tight_grotesk {
+  margin: 0;
+  color: #FFFFFF;
+  font: 600 clamp(38px, 5vw, 70px) / 0.96 var(--font-space-grotesk), var(--font-hind-guntur), var(--font-noto-telugu), system-ui, sans-serif;
+  letter-spacing: -0.065em;
+  text-shadow: none;
+}

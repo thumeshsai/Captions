@@ -95,7 +95,7 @@ type AssPresetMap = {
   marginV: number;
 };
 
-function assStyleForPreset(styleId: string): { name: string; style: AssPresetMap; note: string } {
+function assStyleForPreset(styleId: string): { name: string; fontName: string; style: AssPresetMap; note: string } {
   // ASS fallback notes: gradients, glow, rings, brackets, blur, per-word animated boxes/shapes,
   // and typewriter reveal cannot be represented faithfully in static ASS styles.
   // We map to nearest colors/outline/bold/italic/skew/alignment.
@@ -104,7 +104,7 @@ function assStyleForPreset(styleId: string): { name: string; style: AssPresetMap
     bold: -1, italic: 0, underline: 0, strikeOut: 0, scaleX: 100, scaleY: 100, spacing: 0, angle: 0,
     borderStyle: 1, outlineW: 2, shadow: 1, alignment: 2, marginV: 40,
   };
-  const map: Record<string, { name: string; style: Partial<AssPresetMap>; note: string }> = {
+  const map: Record<string, { name: string; fontName?: string; style: Partial<AssPresetMap>; note: string }> = {
     "punch-box": { name: "PunchBox", style: { primary: assColor("#FFFFFF"), outline: assColor("#F04E37"), outlineW: 3, bold: -1 }, note: "Fallback: coral word box/slide approximated as coral outline." },
     "mint-grow": { name: "MintGrow", style: { primary: assColor("#FFFFFF"), secondary: assColor("#34D399"), outline: assColor("#111111"), outlineW: 2, bold: -1 }, note: "Fallback: active-word grow/color timing not represented; static mint secondary color." },
     "fat-drop": { name: "FatDrop", style: { primary: assColor("#FFFFFF"), outline: assColor("#18181B"), outlineW: 4, shadow: 2, bold: -1 }, note: "Fallback: gradient fill and bounce/drop animation not representable in ASS." },
@@ -125,15 +125,19 @@ function assStyleForPreset(styleId: string): { name: string; style: AssPresetMap
     "line-chips": { name: "LineChips", style: { primary: assColor("#111827"), secondary: assColor("#F04E37"), outline: assColor("#FFFFFF"), outlineW: 4, shadow: 0, bold: -1 }, note: "Fallback: rounded chip boxes and per-line pop not representable in ASS." },
     "terminal-type": { name: "TerminalType", style: { primary: assColor("#FFFFFF"), secondary: assColor("#34D399"), outline: assColor("#18181B"), outlineW: 3, shadow: 0, bold: 0 }, note: "Fallback: terminal box/prompt/cursor/typewriter timing not representable in static ASS; monospace font not enforced by style name." },
     "cinema-line": { name: "CinemaLine", style: { primary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 0, shadow: 1, bold: 0, spacing: 2 }, note: "Placeholder design; gentle fade not representable in static ASS." },
+    "tight-grotesk": { name: "TightGrotesk", fontName: "Space Grotesk", style: { primary: assColor("#FFFFFF"), secondary: assColor("#FFFFFF"), outline: assColor("#000000"), outlineW: 0, shadow: 0, bold: 0, spacing: -4 }, note: "Plain static style (no shadow/\\fad/karaoke/per-word color overrides). Weight 600 not representable in ASS; using regular/bold-off (closest). Spacing is Latin-only approximation (Indic should be 0)." },
   };
-  const picked = map[styleId] ?? { name: "PunchBox", style: { primary: assColor("#FFFFFF"), outline: assColor("#F04E37"), outlineW: 3, bold: -1 }, note: "Fallback: default Punch Box mapping." };
-  return { name: picked.name, style: { ...base, ...picked.style }, note: picked.note };
+  const picked = map[styleId] ?? { name: "PunchBox", fontName: "Arial", style: { primary: assColor("#FFFFFF"), outline: assColor("#F04E37"), outlineW: 3, bold: -1 }, note: "Fallback: default Punch Box mapping." };
+  return { name: picked.name, fontName: picked.fontName ?? "Arial", style: { ...base, ...picked.style }, note: picked.note };
 }
 
 export function cuesToAss(cues: Cue[], styleId = "punch-box"): string {
   const items = normalizeCueTimes(cues);
   const preset = getCaptionStylePreset(styleId);
-  const { name, style, note } = assStyleForPreset(preset.id);
+  const { name, fontName, style, note } = assStyleForPreset(preset.id);
+  // Tight Grotesk: letter-spacing must be 0 for Indic scripts (negative spacing breaks conjuncts/marks).
+  const hasIndic = items.some((c) => /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/.test(c.text || ""));
+  const finalStyle = (preset.id === "tight-grotesk" && hasIndic) ? { ...style, spacing: 0 } : style;
   const header = [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -145,7 +149,7 @@ export function cuesToAss(cues: Cue[], styleId = "punch-box"): string {
     "",
     "[V4+ Styles]",
     "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding",
-    `Style: ${name},Arial,58,${style.primary},${style.secondary},${style.outline},${style.back},${style.bold},${style.italic},${style.underline},${style.strikeOut},${style.scaleX},${style.scaleY},${style.spacing},${style.angle},${style.borderStyle},${style.outlineW},${style.shadow},${style.alignment},60,60,${style.marginV},1`,
+    `Style: ${name},${fontName},58,${finalStyle.primary},${finalStyle.secondary},${finalStyle.outline},${finalStyle.back},${finalStyle.bold},${finalStyle.italic},${finalStyle.underline},${finalStyle.strikeOut},${finalStyle.scaleX},${finalStyle.scaleY},${finalStyle.spacing},${finalStyle.angle},${finalStyle.borderStyle},${finalStyle.outlineW},${finalStyle.shadow},${finalStyle.alignment},60,60,${finalStyle.marginV},1`,
     "",
     "[Events]",
     "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",

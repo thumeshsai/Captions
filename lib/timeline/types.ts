@@ -39,7 +39,7 @@ export function migrateCaptionBox(input: { box?: Partial<CaptionBox> | null; pos
   return clampCaptionBox({ cx: 0.5, cy, scale });
 }
 
-export type CaptionFont = "noto" | "inter" | "jakarta" | "montserrat" | "poppins" | "bebas" | "mono" | "lucida";
+export type CaptionFont = "noto" | "inter" | "jakarta" | "montserrat" | "poppins" | "bebas" | "mono" | "lucida" | "spaceGrotesk";
 
 export type CaptionStyleId =
   | "punch-box"
@@ -61,7 +61,8 @@ export type CaptionStyleId =
   | "glow-word"
   | "line-chips"
   | "terminal-type"
-  | "cinema-line";
+  | "cinema-line"
+  | "tight-grotesk";
 
 export type CaptionAnimation =
   | "none"
@@ -86,7 +87,7 @@ export type CaptionStylePreset = {
   id: CaptionStyleId;
   label: string;
   description: string;
-  group: "Punchline";
+  group: "Punchline" | "Clean";
   highlightColor: string;
   textColor: string;
   activeTextColor?: string;
@@ -142,6 +143,7 @@ export const CAPTION_STYLE_PRESETS: CaptionStylePreset[] = [
   { id: "line-chips", label: "Line Chips", description: "Each line pops as a white chip; the last line hits in coral.", group: "Punchline", highlightColor: "#F04E37", textColor: "#111827", activeTextColor: "#F04E37", captionBg: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 26, weight: 700, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
   { id: "terminal-type", label: "Terminal Type", description: "Monospace terminal with a mint prompt and typing cursor.", group: "Punchline", highlightColor: "#34D399", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", captionBg: "rgba(24,24,27,0.85)", font: "mono", position: "bottom", fontSize: 24, weight: 500, uppercase: false, animation: "typewriter", wordsPerLine: 3 },
   { id: "cinema-line", label: "Cinema Line", description: "Thin white cinematic line with a gentle fade.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 22, weight: 400, uppercase: false, animation: "fade", wordsPerLine: 3 },
+  { id: "tight-grotesk", label: "Tight Grotesk", description: "Tight, bold grotesk caption.", group: "Clean", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "spaceGrotesk", position: "bottom", fontSize: 54, weight: 600, uppercase: false, animation: "none", wordsPerLine: 3 },
 ];
 
 export const CAPTION_STYLE_PRESET_IDS = CAPTION_STYLE_PRESETS.map((preset) => preset.id) as [CaptionStyleId, ...CaptionStyleId[]];
@@ -192,6 +194,7 @@ export const CAPTION_FONT_OPTIONS: { value: CaptionFont; label: string }[] = [
   { value: "bebas", label: "Bebas Neue" },
   { value: "mono", label: "JetBrains Mono" },
   { value: "lucida", label: "Lucida Sans" },
+  { value: "spaceGrotesk", label: "Space Grotesk" },
 ];
 
 export const CAPTION_FONT_STACK: Record<CaptionFont, string> = {
@@ -203,6 +206,7 @@ export const CAPTION_FONT_STACK: Record<CaptionFont, string> = {
   bebas: 'var(--font-bebas), var(--font-ramabhadra), var(--font-noto-telugu), var(--font-noto-devanagari), sans-serif',
   mono: 'var(--font-jetbrains), var(--font-noto-telugu), monospace',
   lucida: '"Lucida Sans", "Lucida Grande", "Lucida Sans Unicode", var(--font-hind-guntur), var(--font-noto-telugu), sans-serif',
+  spaceGrotesk: 'var(--font-space-grotesk), var(--font-hind-guntur), var(--font-noto-telugu), var(--font-noto-devanagari), var(--font-noto-tamil), var(--font-noto-kannada), var(--font-noto-malayalam), system-ui, sans-serif',
 };
 
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {

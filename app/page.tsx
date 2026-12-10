@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Captions,
   Check,
+  ChevronDown,
   Clapperboard,
   ClipboardCopy,
   FileDown,
@@ -319,6 +320,51 @@ function StudioApp() {
   }, []);
   const activeCacheKey = selection ? styleCacheKey(selection.file.name, languageCode, mode) : '';
   const activeStyleCached = Boolean(activeCacheKey && styleCacheKeys.includes(activeCacheKey));
+  const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [styleMenuIndex, setStyleMenuIndex] = useState(0);
+  const styleMenuRef = useRef<HTMLDivElement | null>(null);
+  const styleMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!styleMenuOpen) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      const root = styleMenuRef.current;
+      if (root && !root.contains(e.target as Node)) setStyleMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, [styleMenuOpen]);
+
+  const openStyleMenu = () => {
+    if (busy) return;
+    const idx = Math.max(0, OUTPUT_STYLES.findIndex((s) => s.value === mode));
+    setStyleMenuIndex(idx);
+    setStyleMenuOpen(true);
+  };
+  const closeStyleMenu = (focusButton = true) => {
+    setStyleMenuOpen(false);
+    if (focusButton) requestAnimationFrame(() => styleMenuButtonRef.current?.focus());
+  };
+  const selectStyleMode = (next: TranscribeMode) => {
+    handleModeChange(next);
+    closeStyleMenu(true);
+  };
+  const onStyleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!styleMenuOpen) {
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); openStyleMenu(); }
+      return;
+    }
+    if (e.key === "Escape") { e.preventDefault(); closeStyleMenu(true); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); setStyleMenuIndex((i) => Math.min(OUTPUT_STYLES.length - 1, i + 1)); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); setStyleMenuIndex((i) => Math.max(0, i - 1)); return; }
+    if (e.key === "Home") { e.preventDefault(); setStyleMenuIndex(0); return; }
+    if (e.key === "End") { e.preventDefault(); setStyleMenuIndex(OUTPUT_STYLES.length - 1); return; }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const item = OUTPUT_STYLES[styleMenuIndex];
+      if (item) selectStyleMode(item.value);
+    }
+  };
 
   // Persist settings and timeline so refresh keeps the current state.
   useEffect(() => {
@@ -786,16 +832,23 @@ function StudioApp() {
     setError(null);
     try {
       const resolvedFontFamily = resolveCaptionFontFamily(captionSettings.font);
-      const sampleText = cues.map((c) => c.text).join(" ").slice(0, 200) || "Sample తెలుగు हिंदी English";
+      const sampleText = cues.map((c) => c.text).join(" ").slice(0, 200) || "Sample Telugu हिंदी English";
       const preset = getCaptionStylePreset(captionSettings.captionStyle);
       const fontPx = Math.max(10, Math.round(captionSettings.fontSize * 0.0022 * (media.videoWidth || 1280)));
       const weight = preset.weight ?? 700;
       if (typeof document !== "undefined" && "fonts" in document) {
-        const loads = await Promise.allSettled([
+        const fontLoads: Promise<unknown>[] = [
           document.fonts.load(`${weight} ${fontPx}px ${resolvedFontFamily}`, sampleText),
           document.fonts.load(`700 ${fontPx}px ${resolvedFontFamily}`, sampleText),
           document.fonts.load(`400 ${fontPx}px ${resolvedFontFamily}`, sampleText),
-        ]);
+        ];
+        // Tight Grotesk export must wait for Space Grotesk and an Indic-capable font before drawing.
+        if (captionSettings.captionStyle === "tight-grotesk" || captionSettings.font === "spaceGrotesk") {
+          fontLoads.push(document.fonts.load("600 48px 'Space Grotesk'", sampleText));
+          fontLoads.push(document.fonts.load("600 48px 'Hind Guntur'", sampleText));
+          fontLoads.push(document.fonts.load("400 48px 'Noto Sans Telugu'", sampleText));
+        }
+        const loads = await Promise.allSettled(fontLoads);
         const failed = loads.some((r) => r.status === "rejected");
         if (failed) {
           throw new Error("Could not load caption font before export. Please try again after fonts finish loading.");
@@ -907,25 +960,54 @@ function StudioApp() {
           {busy ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
           {busy ? progressLabel : activeStyleCached ? "Regenerate" : "Generation"}
         </button>
-        <label className={styles.topControl}>
+        <div className={styles.topControl} ref={styleMenuRef} onKeyDown={onStyleMenuKeyDown}>
           <span className={styles.topControlLabel}>Output Style</span>
-          <select
-            className={styles.topSelect}
-            value={mode}
-            onChange={(event) => handleModeChange(event.target.value as TranscribeMode)}
-            disabled={busy}
+          <button
+            ref={styleMenuButtonRef}
+            type="button"
+            className={`${styles.styleDropdownButton} ${busy ? styles.styleDropdownButtonDisabled : ""}`}
             aria-label="Output Style"
+            aria-haspopup="listbox"
+            aria-expanded={styleMenuOpen}
+            disabled={busy}
+            onClick={() => (styleMenuOpen ? closeStyleMenu(true) : openStyleMenu())}
           >
-            {OUTPUT_STYLES.map((style) => {
-              const saved = Boolean(selection && styleCacheKeys.includes(styleCacheKey(selection.file.name, languageCode, style.value)));
-              return (
-                <option key={style.value} value={style.value}>
-                  {saved ? `${style.label} (Saved)` : style.label}
-                </option>
-              );
-            })}
-          </select>
-        </label>
+            <span className={styles.styleDropdownValue}>
+              {OUTPUT_STYLES.find((s) => s.value === mode)?.label ?? "Native"}
+              {activeStyleCached ? <Check size={12} className={styles.styleDropdownSavedIcon} aria-label="Saved" /> : null}
+            </span>
+            <ChevronDown size={14} className={`${styles.styleDropdownChevron} ${styleMenuOpen ? styles.styleDropdownChevronOpen : ""}`} aria-hidden="true" />
+          </button>
+          {styleMenuOpen ? (
+            <div className={styles.styleDropdownPopover} role="listbox" aria-label="Output style options">
+              {OUTPUT_STYLES.map((style, index) => {
+                const saved = Boolean(selection && styleCacheKeys.includes(styleCacheKey(selection.file.name, languageCode, style.value)));
+                const selected = style.value === mode;
+                const focused = index === styleMenuIndex;
+                return (
+                  <button
+                    key={style.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className={`${styles.styleDropdownOption} ${selected ? styles.styleDropdownOptionSelected : ""} ${focused ? styles.styleDropdownOptionFocused : ""}`}
+                    onMouseEnter={() => setStyleMenuIndex(index)}
+                    onClick={() => selectStyleMode(style.value)}
+                  >
+                    <span className={styles.styleDropdownOptionText}>
+                      <span className={styles.styleDropdownOptionLabel}>{style.label}</span>
+                      <span className={styles.styleDropdownOptionNote}>{style.note}</span>
+                    </span>
+                    <span className={styles.styleDropdownOptionRight}>
+                      {saved ? <span className={styles.styleSavedChip}><Check size={11} aria-hidden="true" /> Saved</span> : null}
+                      {selected ? <Check size={14} className={styles.styleSelectedCheck} aria-hidden="true" /> : <span className={styles.styleSelectedCheckPlaceholder} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
         <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("srt")} title="Text and timing only">
           <FileDown size={14} aria-hidden="true" /> Download .SRT
         </button>
@@ -1110,32 +1192,38 @@ function StudioApp() {
             <p className={styles.sectionSub}>Pick a look, then fine-tune it.</p>
           </div>
         </div>
-        <div className={styles.templateGroup}>
-          <p className={styles.templateGroupLabel}>Punchline</p>
-          <div className={styles.templateGrid}>
-            {CAPTION_STYLE_PRESETS.map((preset) => (
-              <TemplateCard
-                key={preset.id}
-                preset={preset}
-                selected={captionSettings.captionStyle === preset.id}
-                mode={mode}
-                onSelect={(captionStyle) => {
-                  const nextPreset = getCaptionStylePreset(captionStyle);
-                  setCaptionSettings((current) => ({
-                    ...current,
-                    captionStyle: nextPreset.id,
-                    wordHighlight: true,
-                    highlightColor: nextPreset.highlightColor,
-                    font: nextPreset.font,
-                    animation: nextPreset.animation,
-                    // Keep the user's box position/scale. Templates should not move/resize the caption.
-                  }));
-                  setWordsPerLine(nextPreset.wordsPerLine);
-                }}
-              />
-            ))}
-          </div>
-        </div>
+        {(["Clean", "Punchline"] as const).map((group) => {
+          const presets = CAPTION_STYLE_PRESETS.filter((p) => p.group === group);
+          if (presets.length === 0) return null;
+          return (
+            <div key={group} className={styles.templateGroup}>
+              <p className={styles.templateGroupLabel}>{group}</p>
+              <div className={styles.templateGrid}>
+                {presets.map((preset) => (
+                  <TemplateCard
+                    key={preset.id}
+                    preset={preset}
+                    selected={captionSettings.captionStyle === preset.id}
+                    mode={mode}
+                    onSelect={(captionStyle) => {
+                      const nextPreset = getCaptionStylePreset(captionStyle);
+                      setCaptionSettings((current) => ({
+                        ...current,
+                        captionStyle: nextPreset.id,
+                        wordHighlight: true,
+                        highlightColor: nextPreset.highlightColor,
+                        font: nextPreset.font,
+                        animation: nextPreset.animation,
+                        // Keep the user's box position/scale. Templates should not move/resize the caption.
+                      }));
+                      setWordsPerLine(nextPreset.wordsPerLine);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       <div className={styles.panelSection}>

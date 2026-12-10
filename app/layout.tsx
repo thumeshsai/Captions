@@ -15,6 +15,7 @@ import {
   Plus_Jakarta_Sans,
   Poppins,
   Ramabhadra,
+  Space_Grotesk,
 } from "next/font/google";
 import "./globals.css";
 
@@ -123,6 +124,13 @@ const hindGuntur = Hind_Guntur({
   display: "swap",
 });
 
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["600"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
+
 const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
 
 export const metadata: Metadata = {
@@ -213,6 +221,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         ramabhadra.variable,
         mandali.variable,
         hindGuntur.variable,
+        spaceGrotesk.variable,
       ].join(" ")}
     >
       <body>{children}</body>
