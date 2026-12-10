@@ -243,6 +243,110 @@ function exportScale(width: number, height: number): { width: number; height: nu
   return { width: w - (w % 2), height: h - (h % 2) };
 }
 
+
+async function fixRecordedBlobDuration(blob: Blob, durationSec: number): Promise<Blob> {
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return blob;
+  try {
+    const buf = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const type = (blob.type || "").toLowerCase();
+    if (type.includes("webm") || type.includes("matroska")) {
+      const patched = patchWebmDuration(bytes, durationSec * 1000);
+      return new Blob([patched as BlobPart], { type: blob.type });
+    }
+    if (type.includes("mp4") || type.includes("quicktime")) {
+      const patched = patchMp4Duration(bytes, durationSec);
+      return new Blob([patched as BlobPart], { type: blob.type });
+    }
+  } catch {
+    // Fall back to original blob; export should still download.
+  }
+  return blob;
+}
+
+function readVint(bytes: Uint8Array, offset: number): { width: number; value: number; length: number } | null {
+  if (offset >= bytes.length) return null;
+  const first = bytes[offset];
+  let width = 1;
+  let mask = 0x80;
+  while (width <= 8 && (first & mask) === 0) { width++; mask >>= 1; }
+  if (width > 8) return null;
+  let value = first & (mask - 1);
+  for (let i = 1; i < width; i++) {
+    if (offset + i >= bytes.length) return null;
+    value = value * 256 + bytes[offset + i];
+  }
+  return { width, value, length: width };
+}
+
+function patchWebmDuration(bytes: Uint8Array, durationMs: number): Uint8Array {
+  // Minimal WebM/EBML patch: find Duration element (ID 0x44 0x89) and overwrite float value.
+  // This fixes missing/zero duration metadata that makes native players show running total time.
+  const out = bytes.slice();
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  for (let i = 0; i < out.length - 10; i++) {
+    if (out[i] === 0x44 && out[i + 1] === 0x89) {
+      const size = readVint(out, i + 2);
+      if (!size) continue;
+      const dataOffset = i + 2 + size.length;
+      const dataSize = size.value;
+      if (dataSize === 4) {
+        if (dataOffset + 4 > out.length) continue;
+        view.setFloat32(dataOffset, durationMs, false);
+        return out;
+      }
+      if (dataSize === 8) {
+        if (dataOffset + 8 > out.length) continue;
+        view.setFloat64(dataOffset, durationMs, false);
+        return out;
+      }
+    }
+  }
+  return out;
+}
+
+function patchMp4Duration(bytes: Uint8Array, durationSec: number): Uint8Array {
+  // Patch mvhd/tkhd/mdhd durations. Handles version 0 and 1 boxes.
+  const out = bytes.slice();
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  const readU32 = (o: number) => (o + 4 <= out.length ? view.getUint32(o, false) : 0);
+  const writeU32 = (o: number, v: number) => { if (o + 4 <= out.length) view.setUint32(o, Math.max(0, Math.min(0xffffffff, Math.round(v))), false); };
+  const writeU64 = (o: number, v: number) => {
+    if (o + 8 > out.length) return;
+    const safe = Math.max(0, Math.floor(v));
+    const hi = Math.floor(safe / 2 ** 32);
+    const lo = safe >>> 0;
+    view.setUint32(o, hi, false);
+    view.setUint32(o + 4, lo, false);
+  };
+  const typeAt = (o: number) => String.fromCharCode(out[o] || 0, out[o + 1] || 0, out[o + 2] || 0, out[o + 3] || 0);
+
+  for (let i = 0; i < out.length - 16; i++) {
+    // look for box type tags
+    const t = typeAt(i);
+    if (t !== "mvhd" && t !== "tkhd" && t !== "mdhd") continue;
+    // box header starts 4 bytes before type (size) usually
+    const size = readU32(i - 4);
+    if (size < 20) continue;
+    const version = out[i + 4];
+    if (version === 0) {
+      // version(1) flags(3) create(4) mod(4) timescale(4) duration(4)
+      const timescale = readU32(i + 16);
+      if (timescale > 0) {
+        const dur = Math.round(durationSec * timescale);
+        writeU32(i + 20, dur);
+      }
+    } else if (version === 1) {
+      // version(1) flags(3) create(8) mod(8) timescale(4) duration(8)
+      const timescale = readU32(i + 24);
+      if (timescale > 0) {
+        const dur = Math.round(durationSec * timescale);
+        writeU64(i + 28, dur);
+      }
+    }
+  }
+  return out;
+}
 async function downloadVideoWithCaptionsMediaRecorder(
   media: HTMLVideoElement,
   cues: Cue[],
@@ -384,20 +488,26 @@ async function downloadVideoWithCaptionsMediaRecorder(
 
       recorder.onerror = () => finishReject(new Error("Video export failed."));
       recorder.onstop = () => {
-        if (cancelled || options.signal?.aborted) {
+        void (async () => {
+          if (cancelled || options.signal?.aborted) {
+            finishResolve();
+            return;
+          }
+          options.onProgress?.(100);
+          const rawBlob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+          // Fix container duration metadata so native players show a fixed total duration.
+          // Source of truth is the actual source media duration (not timers).
+          const durationSec = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
+          const blob = await fixRecordedBlobDuration(rawBlob, durationSec);
+          const ext = (recorder.mimeType || "").includes("mp4") ? "mp4" : "webm";
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = toDownloadBaseName(fileName) + ` CaptionStudio.${ext}`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
           finishResolve();
-          return;
-        }
-        options.onProgress?.(100);
-        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
-        const ext = (recorder.mimeType || "").includes("mp4") ? "mp4" : "webm";
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName.replace(/\.[^.]+$/, "") + `.captioned.${ext}`;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        finishResolve();
+        })().catch((e) => finishReject(e instanceof Error ? e : new Error("Failed to finalize exported video.")));
       };
 
       recorder.start(250);
