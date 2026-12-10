@@ -136,12 +136,12 @@ const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:30
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: {
-    default: "CaptionStudios - Word-timed subtitles for Indian-language reels",
-    template: "%s | CaptionStudios",
+    default: "CaptionStudio - Word-timed subtitles for Indian-language reels",
+    template: "%s | CaptionStudio",
   },
   description:
     "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
-  applicationName: "CaptionStudios",
+  applicationName: "CaptionStudio",
   keywords: [
     "subtitles",
     "captions",
@@ -156,9 +156,9 @@ export const metadata: Metadata = {
     "word-timed captions",
     "reels subtitles",
   ],
-  authors: [{ name: "CaptionStudios" }],
-  creator: "CaptionStudios",
-  publisher: "CaptionStudios",
+  authors: [{ name: "CaptionStudio" }],
+  creator: "CaptionStudio",
+  publisher: "CaptionStudio",
   category: "video",
   alternates: {
     canonical: "/",
@@ -166,15 +166,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "/",
-    siteName: "CaptionStudios",
-    title: "CaptionStudios - Word-timed subtitles for Indian-language reels",
+    siteName: "CaptionStudio",
+    title: "CaptionStudio - Word-timed subtitles for Indian-language reels",
     description:
       "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "CaptionStudios - Word-timed subtitles for Indian-language reels",
+    title: "CaptionStudio - Word-timed subtitles for Indian-language reels",
     description:
       "Turn short videos and audio into editable, word-timed subtitles in Telugu, Hindi, Tamil, Kannada, Malayalam or English. Export SRT, VTT, and ASS.",
   },

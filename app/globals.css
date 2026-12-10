@@ -1,42 +1,43 @@
 :root {
   color-scheme: dark;
 
-  /* Warm near-black surfaces */
-  --bg: #0c0b0a;
-  --surface: #16130f;
-  --surface-raised: #1e1a16;
-  --panel: #16130f;
-  --panel-raised: #1e1a16;
-  --panel-inset: #110f0d;
+  /* Gold & Obsidian palette */
+  --bg: #0C0B0A;
+  --surface: #1D1B18;
+  --surface-raised: #26231F;
+  --surface-hover: #26231F;
+  --panel: #151412;
+  --panel-raised: #1D1B18;
+  --panel-inset: #11100E;
 
-  --border: #26211a;
-  --border-strong: #3a332a;
+  --border: #2E2A24;
+  --border-strong: #3A3530;
 
-  --text: #f5f1eb;
-  --text-soft: #d8d1c7;
-  --muted: #9a9186;
+  --text: #F7F4EE;
+  --text-soft: #D8D2C9;
+  --muted: #B5AFA4;
 
-  /* One accent: warm amber/saffron */
-  --accent: #f4a623;
-  --accent-bright: #ffbe3c;
-  --accent-soft: rgba(244, 166, 35, 0.14);
-  --primary: #f4a623;
-  --secondary: #f4a623;
-  --highlight: #f4a623;
+  /* Primary accent: warm gold */
+  --accent: #FFD166;
+  --accent-bright: #FFD166;
+  --accent-soft: rgba(255, 209, 102, 0.14);
+  --primary: #FFD166;
+  --secondary: #FFD166;
+  --highlight: #FFD166;
 
   --success: #7fd08a;
-  --processing: #f4a623;
-  --warning: #ffbf5f;
+  --processing: #FFD166;
+  --warning: #FFBF5F;
   --error: #ff7a73;
 
-  --cyan: #f4a623;
-  --secondary-soft: rgba(244, 166, 35, 0.12);
+  --cyan: #FFD166;
+  --secondary-soft: rgba(255, 209, 102, 0.12);
   --green: var(--success);
   --amber: var(--warning);
   --red: var(--error);
   --red-soft: rgba(255, 122, 115, 0.12);
 
-  --gradient: linear-gradient(135deg, #f4a623, #d98a12);
+  --gradient: linear-gradient(135deg, #FFD166, #E6B84F);
 
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -51,7 +52,7 @@
   --cream: var(--bg);
   --lime: var(--accent-soft);
   --lime-accent: var(--accent);
-  --on-primary: #1a1205;
+  --on-primary: #0C0B0A;
 
   /* Type */
   --font-heading: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -115,7 +116,7 @@ button {
 }
 
 ::selection {
-  background: rgba(244, 166, 35, 0.28);
+  background: rgba(255, 209, 102, 0.28);
   color: var(--text);
 }
 
@@ -134,14 +135,14 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3a332a;
+  background: #3A3530;
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5a5042;
+  background: #5A534A;
   border: 2px solid transparent;
   background-clip: padding-box;
 }

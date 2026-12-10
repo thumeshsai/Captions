@@ -8,11 +8,7 @@
 .brandMark {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  color: #fff;
-  background: var(--gradient);
+  color: #FFD166;
   flex: 0 0 auto;
 }
 
@@ -30,6 +26,7 @@
   letter-spacing: -0.03em;
   line-height: 1;
   white-space: nowrap;
+  color: #FFD166;
 }
 
 .brandName span {
@@ -56,17 +53,13 @@
   align-items: center;
   gap: 8px;
   min-height: 36px;
-  padding: 0 10px 0 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 166, 35, 0.35);
-  background: rgba(244, 166, 35, 0.08);
   color: var(--text);
 }
 
 .topControlLabel {
   font-size: 12px;
-  font-weight: 700;
-  color: var(--accent-bright);
+  font-weight: 600;
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -76,7 +69,7 @@
   border: 0;
   border-radius: 8px;
   padding: 0 6px;
-  background: rgba(244, 166, 35, 0.14);
+  background: rgba(255, 209, 102, 0.14);
   color: #ffd58a;
   font-size: 13px;
   font-weight: 700;
@@ -85,7 +78,7 @@
 }
 
 .topSelect:focus {
-  box-shadow: 0 0 0 2px rgba(244, 166, 35, 0.18);
+  box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.18);
 }
 
 .topSelect:disabled {
@@ -106,14 +99,14 @@
 }
 
 .topGenerateButton {
-  background: linear-gradient(180deg, rgba(244, 166, 35, 0.22), rgba(244, 166, 35, 0.10));
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.22), rgba(255, 209, 102, 0.10));
   color: #ffd58a;
-  border-color: rgba(244, 166, 35, 0.42);
+  border-color: rgba(255, 209, 102, 0.42);
 }
 
 .topGenerateButton:hover:not(:disabled) {
   filter: brightness(1.08);
-  border-color: rgba(244, 166, 35, 0.62);
+  border-color: rgba(255, 209, 102, 0.62);
 }
 
 .primaryButton,
@@ -135,7 +128,7 @@
 
 .primaryButton {
   background: var(--accent);
-  color: #1a1205;
+  color: #0C0B0A;
   border-color: transparent;
 }
 
@@ -157,7 +150,7 @@
   justify-content: center;
   background: var(--accent-soft);
   color: var(--accent-bright);
-  border-color: rgba(244, 166, 35, 0.28);
+  border-color: rgba(255, 209, 102, 0.28);
 }
 
 .generateRow {
@@ -715,7 +708,7 @@
   border-radius: 999px;
   border: 1px solid rgba(255,255,255,0.12);
   background: rgba(255,255,255,0.04);
-  color: #d8d1c7;
+  color: #D8D2C9;
   font-size: 12px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -723,13 +716,13 @@
 .fontChip:hover {
   background: rgba(255,255,255,0.08);
   border-color: rgba(255,255,255,0.2);
-  color: #f5f1eb;
+  color: #F7F4EE;
 }
 .fontChipActive,
 .fontChipActive:hover {
-  border-color: rgba(244,166,35,0.7);
-  color: #f4a623;
-  background: rgba(244,166,35,0.1);
+  border-color: rgba(255,209,102,0.7);
+  color: #FFD166;
+  background: rgba(255,209,102,0.1);
 }
 
 
@@ -828,11 +821,11 @@
   font-size: 12px;
 }
 .styleDropdownButton:hover:not(:disabled) { background: #23211d; border-color: #5a4a2a; }
-.styleDropdownButton:focus-visible { outline: 2px solid #f4a623; outline-offset: 2px; }
+.styleDropdownButton:focus-visible { outline: 2px solid #FFD166; outline-offset: 2px; }
 .styleDropdownButtonDisabled { opacity: 0.55; cursor: not-allowed; }
 .styleDropdownValue { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.styleDropdownSavedIcon { color: #f4a623; flex-shrink: 0; }
-.styleDropdownChevron { color: #c9b27a; transition: transform 120ms ease; flex-shrink: 0; }
+.styleDropdownSavedIcon { color: #FFD166; flex-shrink: 0; }
+.styleDropdownChevron { color: #B5AFA4; transition: transform 120ms ease; flex-shrink: 0; }
 .styleDropdownChevronOpen { transform: rotate(180deg); }
 
 .styleDropdownPopover {
@@ -865,9 +858,9 @@
 }
 .styleDropdownOption:hover,
 .styleDropdownOptionFocused { background: #23211d; }
-.styleDropdownOptionSelected { background: rgba(244, 166, 35, 0.12); }
+.styleDropdownOptionSelected { background: rgba(255, 209, 102, 0.12); }
 .styleDropdownOptionSelected:hover,
-.styleDropdownOptionSelected.styleDropdownOptionFocused { background: rgba(244, 166, 35, 0.18); }
+.styleDropdownOptionSelected.styleDropdownOptionFocused { background: rgba(255, 209, 102, 0.18); }
 .styleDropdownOptionText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .styleDropdownOptionLabel { font-size: 13px; font-weight: 600; color: #f5f1e8; }
 .styleDropdownOptionNote { font-size: 11px; color: #9a9488; line-height: 1.3; }
@@ -878,12 +871,42 @@
   gap: 4px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(244,166,35,0.12);
-  border: 1px solid rgba(244,166,35,0.28);
-  color: #f4c76a;
+  background: rgba(255,209,102,0.12);
+  border: 1px solid rgba(255,209,102,0.28);
+  color: #FFD166;
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
 }
-.styleSelectedCheck { color: #f4a623; }
+.styleSelectedCheck { color: #FFD166; }
 .styleSelectedCheckPlaceholder { width: 14px; height: 14px; display: inline-block; }
+
+
+/* Export halftone orb */
+.halftoneOrb {
+  width: 160px;
+  height: 160px;
+  margin: 18px auto 10px;
+  border-radius: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,209,102,0.18) 0%, rgba(255,209,102,0.06) 35%, rgba(12,11,10,0) 72%);
+}
+.halftoneOrbInner {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background-color: rgba(255,209,102,0.08);
+  background-image: radial-gradient(circle, #FFD166 1.2px, transparent 1.4px);
+  background-size: 9px 9px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 30%, rgba(0,0,0,0.75) 55%, transparent 75%);
+  mask-image: radial-gradient(circle at center, #000 30%, rgba(0,0,0,0.75) 55%, transparent 75%);
+  box-shadow: 0 0 0 1px rgba(255,209,102,0.18), 0 0 48px rgba(255,209,102,0.14);
+  animation: halftoneOrbPulse 1.8s ease-in-out infinite;
+}
+@keyframes halftoneOrbPulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.85; }
+  50% { transform: scale(1.03); opacity: 1; }
+}

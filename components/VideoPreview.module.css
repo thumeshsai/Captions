@@ -9,8 +9,10 @@
   gap: 12px;
   padding: 8px 12px;
   box-sizing: border-box;
-  background: #000;
-  color: #f5f1eb;
+  background-color: #0C0B0A;
+  background-image: radial-gradient(circle, #FFFFFF47 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: #F7F4EE;
   container-type: inline-size;
 }
 
@@ -46,7 +48,9 @@
   max-height: 100vh;
   justify-content: center;
   align-items: center;
-  background: #000;
+  background-color: #0C0B0A;
+  background-image: radial-gradient(circle, #FFFFFF47 1px, transparent 1px);
+  background-size: 20px 20px;
   padding: 16px 16px 20px;
   gap: 12px;
 }
@@ -258,7 +262,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #f5f1eb;
+  color: #F7F4EE;
   cursor: pointer;
   flex: 0 0 auto;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
@@ -274,7 +278,7 @@
 .iconBtn:focus-visible,
 .speedBtn:focus-visible,
 .centerPlay:focus-visible {
-  outline: 2px solid #f4a623;
+  outline: 2px solid #FFD166;
   outline-offset: 2px;
 }
 
@@ -325,7 +329,7 @@
 }
 
 .scrubber:focus-visible {
-  outline: 2px solid #f4a623;
+  outline: 2px solid #FFD166;
   outline-offset: 4px;
 }
 
@@ -346,7 +350,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #f5f1eb;
+  color: #F7F4EE;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -417,7 +421,7 @@
   outline: none;
   box-sizing: border-box;
 }
-.captionBox:focus-visible { outline: 2px solid #f4a623; outline-offset: 2px; }
+.captionBox:focus-visible { outline: 2px solid #FFD166; outline-offset: 2px; }
 .captionBoxHidden { opacity: 0; pointer-events: none; }
 .captionBoxVisible { opacity: 1; }
 .captionHandle {
@@ -451,7 +455,7 @@
   position: absolute;
   top: 0; bottom: 0;
   width: 1px;
-  background: rgba(244, 166, 35, 0.95);
+  background: rgba(255, 209, 102, 0.95);
   box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
   pointer-events: none;
 }

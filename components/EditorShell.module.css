@@ -29,8 +29,8 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-right: 1px solid #2a2520;
-  background: #14110d;
+  border-right: 1px solid #2E2A24;
+  background: #151412;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -42,7 +42,9 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #050505;
+  background-color: #0C0B0A;
+  background-image: radial-gradient(circle, #FFFFFF47 1px, transparent 1px);
+  background-size: 20px 20px;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,7 +1,7 @@
 .timeline {
   --panel-bg: #141414;
   --panel-border: rgba(255,255,255,0.08);
-  --accent: #f4a623;
+  --accent: #FFD166;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -47,12 +47,12 @@
 .iconBtn { width: 32px; padding: 0; justify-content: center; }
 .toolBtn:hover:not(:disabled),.iconBtn:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); }
 .toolBtn:disabled,.iconBtn:disabled { opacity: 0.45; cursor: default; }
-.iconBtnActive { border-color: rgba(244,192,78,0.75); color: #f4a623; background: rgba(244,192,78,0.08); }
+.iconBtnActive { border-color: rgba(244,192,78,0.75); color: #FFD166; background: rgba(244,192,78,0.08); }
 .btnLabel { display: inline; }
 .playBtn:focus-visible,.toolBtn:focus-visible,.iconBtn:focus-visible,.zoomSlider:focus-visible { outline: 2px solid rgba(244,192,78,0.9); outline-offset: 2px; }
 
 .zoomGroup { display: inline-flex; align-items: center; gap: 6px; }
-.zoomSlider { width: 100px; accent-color: #f4a623; cursor: pointer; }
+.zoomSlider { width: 100px; accent-color: #FFD166; cursor: pointer; }
 
 .shortcuts {
   display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 8px 14px;

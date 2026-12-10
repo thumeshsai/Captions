@@ -946,10 +946,7 @@ function StudioApp() {
           <Clapperboard size={18} />
         </span>
         <div className={styles.brandText}>
-          <span className={styles.brandName}>Caption<span>Studios</span></span>
-          <span className={styles.saveStatus} aria-live="polite">
-            {saveStatus}
-          </span>
+          <span className={styles.brandName}>CaptionStudio</span>
         </div>
       </div>
       <div className={styles.topActions}>
@@ -961,7 +958,7 @@ function StudioApp() {
           {busy ? progressLabel : activeStyleCached ? "Regenerate" : "Generation"}
         </button>
         <div className={styles.topControl} ref={styleMenuRef} onKeyDown={onStyleMenuKeyDown}>
-          <span className={styles.topControlLabel}>Output Style</span>
+          <span className={styles.topControlLabel}></span>
           <button
             ref={styleMenuButtonRef}
             type="button"
@@ -1157,7 +1154,7 @@ function StudioApp() {
   const stage = !selection ? (
     <div className={styles.emptyStage}>
       <div className={styles.emptyStageInner}>
-        <p className={styles.emptyStageEyebrow}><Sparkles size={12} aria-hidden="true" /> CaptionStudios</p>
+        <p className={styles.emptyStageEyebrow}><Sparkles size={12} aria-hidden="true" /> CaptionStudio</p>
         <h2 className={styles.emptyStageTitle}>Drop a reel to start</h2>
         <p className={styles.emptyStageText}>Upload a short video or audio clip. Your media stays on this device.</p>
         <Dropzone hasSelection={false} onSelect={handleSelect} />
@@ -1345,8 +1342,8 @@ function StudioApp() {
             <p className={styles.exportModalStatus} aria-live="polite">
               {exportProgress > 0 ? `Exporting… ${exportProgress}%` : "Preparing… 0%"}
             </p>
-            <div className={styles.exportModalTrack} aria-hidden="true">
-              <div className={styles.exportModalFill} style={{ width: `${Math.max(exportProgress > 0 ? 4 : 2, exportProgress)}%` }} />
+            <div className={styles.halftoneOrb} aria-hidden="true">
+              <div className={styles.halftoneOrbInner} />
             </div>
             <p className={styles.exportModalHint}>Keep this tab open. Your download will start automatically when it finishes.</p>
             <div className={styles.exportModalActions}>
