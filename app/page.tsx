@@ -848,11 +848,9 @@ function StudioApp() {
           fontLoads.push(document.fonts.load("600 48px 'Hind Guntur'", sampleText));
           fontLoads.push(document.fonts.load("400 48px 'Noto Sans Telugu'", sampleText));
         }
-        const loads = await Promise.allSettled(fontLoads);
-        const failed = loads.some((r) => r.status === "rejected");
-        if (failed) {
-          throw new Error("Could not load caption font before export. Please try again after fonts finish loading.");
-        }
+        await Promise.allSettled(fontLoads);
+        // Best-effort font preload: some mobile browsers reject font.load() even when fonts render fine.
+        // Continue with export and let canvas fall back if needed.
       }
       await downloadVideoWithCaptions(media, cues, selection.file.name, {
         fontSize: captionSettings.fontSize,
