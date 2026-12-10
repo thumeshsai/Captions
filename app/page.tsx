@@ -933,7 +933,12 @@ function StudioApp() {
     if (focused && container.contains(focused) && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) {
       return;
     }
-    activeEl.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Scroll only inside the captions list container (avoid moving the whole page on mobile).
+    const containerRect = container.getBoundingClientRect();
+    const elRect = activeEl.getBoundingClientRect();
+    const top = elRect.top - containerRect.top + container.scrollTop;
+    const targetTop = top - (container.clientHeight - activeEl.clientHeight) / 2;
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
   }, [activeCueId, editingCueId]);
 
 
