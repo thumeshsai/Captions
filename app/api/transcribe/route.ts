@@ -47,6 +47,11 @@ export async function POST(request: Request) {
     return errorResponse("Invalid multipart form data.", 400);
   }
 
+  const projectType = form.get("projectType");
+  if (projectType === "sample") {
+    return errorResponse("Sample projects cannot use AI transcription.", 403, { code: "SAMPLE_PROJECT_NO_AI" });
+  }
+
   const validated = validateTranscribeForm(form);
   if (!validated.ok) {
     return errorResponse(validated.error, validated.status);

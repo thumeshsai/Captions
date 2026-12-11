@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from "next";
 import {
   Anek_Telugu,
   Bebas_Neue,
+  Cormorant_Garamond,
   Hind_Guntur,
   Inter,
   JetBrains_Mono,
   Mandali,
+  Manrope,
   Montserrat,
   Noto_Sans_Devanagari,
   Noto_Sans_Kannada,
@@ -15,6 +17,7 @@ import {
   Plus_Jakarta_Sans,
   Poppins,
   Ramabhadra,
+  Roboto_Slab,
   Space_Grotesk,
 } from "next/font/google";
 import "./globals.css";
@@ -131,6 +134,27 @@ const spaceGrotesk = Space_Grotesk({
   display: "swap",
 });
 
+const robotoSlab = Roboto_Slab({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-roboto-slab",
+  display: "swap",
+});
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["600"],
+  variable: "--font-cormorant",
+  display: "swap",
+});
+
 const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
 
 export const metadata: Metadata = {
@@ -197,6 +221,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#0c0b0a",
   colorScheme: "dark",
 };
@@ -222,6 +249,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         mandali.variable,
         hindGuntur.variable,
         spaceGrotesk.variable,
+        manrope.variable,
+        cormorantGaramond.variable,
+        robotoSlab.variable,
       ].join(" ")}
     >
       <body>{children}</body>

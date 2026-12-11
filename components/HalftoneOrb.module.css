@@ -1,0 +1,7 @@
+.canvas {
+  display: block;
+  flex: 0 0 auto;
+  width: clamp(72px, 17vh, 140px);
+  height: clamp(72px, 17vh, 140px);
+  aspect-ratio: 1 / 1;
+}

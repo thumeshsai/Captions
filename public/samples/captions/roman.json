@@ -1,0 +1,61 @@
+﻿{
+  "wordsPerLine": 3,
+  "items": [
+    { "text": "ee", "start": 0.2, "end": 0.5 },
+    { "text": "roju", "start": 0.5, "end": 0.9 },
+    { "text": "nenu", "start": 0.9, "end": 1.3 },
+    { "text": "oka", "start": 1.3, "end": 1.7 },
+    { "text": "chinna", "start": 1.7, "end": 2.2 },
+    { "text": "katha", "start": 2.2, "end": 2.7 },
+    { "text": "cheppali", "start": 2.7, "end": 3.4 },
+    { "text": "anukuntunna", "start": 3.4, "end": 4.2 },
+    { "text": "idi", "start": 4.6, "end": 5.0 },
+    { "text": "mana", "start": 5.0, "end": 5.4 },
+    { "text": "short", "start": 5.4, "end": 5.9 },
+    { "text": "reel", "start": 5.9, "end": 6.4 },
+    { "text": "ki", "start": 6.4, "end": 6.7 },
+    { "text": "sample", "start": 6.7, "end": 7.4 },
+    { "text": "caption", "start": 7.4, "end": 8.1 }
+  ],
+  "cues": [
+    {
+      "id": "sample-roman-1",
+      "start": 0.2,
+      "end": 2.7,
+      "text": "ee roju nenu\noka chinna katha",
+      "words": [
+        { "text": "ee", "start": 0.2, "end": 0.5 },
+        { "text": "roju", "start": 0.5, "end": 0.9 },
+        { "text": "nenu", "start": 0.9, "end": 1.3 },
+        { "text": "oka", "start": 1.3, "end": 1.7 },
+        { "text": "chinna", "start": 1.7, "end": 2.2 },
+        { "text": "katha", "start": 2.2, "end": 2.7 }
+      ]
+    },
+    {
+      "id": "sample-roman-2",
+      "start": 2.7,
+      "end": 4.2,
+      "text": "cheppali anukuntunna",
+      "words": [
+        { "text": "cheppali", "start": 2.7, "end": 3.4 },
+        { "text": "anukuntunna", "start": 3.4, "end": 4.2 }
+      ]
+    },
+    {
+      "id": "sample-roman-3",
+      "start": 4.6,
+      "end": 8.1,
+      "text": "idi mana short\nreel ki sample\ncaption",
+      "words": [
+        { "text": "idi", "start": 4.6, "end": 5.0 },
+        { "text": "mana", "start": 5.0, "end": 5.4 },
+        { "text": "short", "start": 5.4, "end": 5.9 },
+        { "text": "reel", "start": 5.9, "end": 6.4 },
+        { "text": "ki", "start": 6.4, "end": 6.7 },
+        { "text": "sample", "start": 6.7, "end": 7.4 },
+        { "text": "caption", "start": 7.4, "end": 8.1 }
+      ]
+    }
+  ]
+}

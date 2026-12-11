@@ -126,7 +126,11 @@ export function VideoPreview({
 
     const onPlay = () => { setIsPlaying(true); onPlayStateChange?.(true); };
     const onPause = () => { setIsPlaying(false); onPlayStateChange?.(false); };
-    const onTime = () => { const t = el.currentTime; setTimeSec(t); onTimeUpdate?.(t); };
+    const onTime = () => {
+      const t = el.currentTime;
+      setTimeSec((prev) => (Math.abs(prev - t) < 0.01 ? prev : t));
+      onTimeUpdate?.(t);
+    };
     const onEnded = () => { setIsPlaying(false); onPlayStateChange?.(false); };
     const onError = () => setLoadError("Could not load this video.");
     const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
@@ -148,26 +152,50 @@ export function VideoPreview({
     let cancelled = false;
     const video = el as VideoFrameElement;
     const hasFrameCallback = typeof video.requestVideoFrameCallback === "function";
+    const setTimeIfChanged = (next: number) => {
+      setTimeSec((prev) => (Math.abs(prev - next) < 0.01 ? prev : next));
+    };
+    const stopFrameLoop = () => {
+      if (frameHandle !== null && typeof video.cancelVideoFrameCallback === "function") {
+        video.cancelVideoFrameCallback(frameHandle);
+      }
+      frameHandle = null;
+    };
     const subscribeFrames = () => {
-      if (cancelled || !hasFrameCallback) return;
+      if (cancelled || !hasFrameCallback || frameHandle !== null) return;
       frameHandle = video.requestVideoFrameCallback!((_now, meta) => {
-        setTimeSec(typeof meta?.mediaTime === "number" ? meta.mediaTime : el.currentTime);
-        subscribeFrames();
+        frameHandle = null;
+        if (cancelled) return;
+        setTimeIfChanged(typeof meta?.mediaTime === "number" ? meta.mediaTime : el.currentTime);
+        if (!el.paused && !el.ended) subscribeFrames();
       });
     };
-    subscribeFrames();
     const tick = () => {
       if (cancelled) return;
-      setTimeSec(el.currentTime);
-      rafHandle = el.paused || el.ended ? null : requestAnimationFrame(tick);
+      setTimeIfChanged(el.currentTime);
+      rafHandle = !el.paused && !el.ended ? requestAnimationFrame(tick) : null;
     };
     const startPolling = () => {
-      if (hasFrameCallback || rafHandle !== null) return;
+      if (cancelled) return;
+      if (hasFrameCallback) {
+        subscribeFrames();
+        return;
+      }
+      if (rafHandle !== null) return;
       rafHandle = requestAnimationFrame(tick);
+    };
+    const stopPolling = () => {
+      stopFrameLoop();
+      if (rafHandle !== null) {
+        cancelAnimationFrame(rafHandle);
+        rafHandle = null;
+      }
     };
     el.addEventListener("play", startPolling);
     el.addEventListener("playing", startPolling);
-    if (!el.paused) startPolling();
+    el.addEventListener("pause", stopPolling);
+    el.addEventListener("ended", stopPolling);
+    if (!el.paused && !el.ended) startPolling();
 
     setTimeSec(el.currentTime);
     onMeta();
@@ -187,6 +215,8 @@ export function VideoPreview({
       el.removeEventListener("ratechange", onRate);
       el.removeEventListener("play", startPolling);
       el.removeEventListener("playing", startPolling);
+      el.removeEventListener("pause", stopPolling);
+      el.removeEventListener("ended", stopPolling);
       if (frameHandle !== null && typeof video.cancelVideoFrameCallback === "function") {
         video.cancelVideoFrameCallback(frameHandle);
       }

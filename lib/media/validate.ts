@@ -1,6 +1,9 @@
 export const MAX_DURATION_SECONDS = 180;
 export const MAX_FILE_SIZE_BYTES = 200 * 1024 * 1024;
 
+/** Display labels for the upload UI (derived from supported upload types). */
+export const ACCEPTED_FORMAT_LABELS = ["MP4", "MOV", "WEBM", "MP3", "WAV", "M4A"] as const;
+
 export type MediaKind = "video" | "audio";
 
 type FileLike = {

@@ -25,6 +25,7 @@ export function CaptionOverlay({
   onBounds,
 }: CaptionOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastBoundsKeyRef = useRef<string>("");
   const active = findActiveCue(cues, timeSec);
   const boundsCue = active ?? cues.find((c) => c.start > timeSec) ?? cues[cues.length - 1] ?? null;
 
@@ -99,7 +100,11 @@ export function CaptionOverlay({
       };
       renderCaptionFrame(ctx, active ?? null, timeSec, style, width, height);
       const measured = measureCaptionBounds(ctx, (active ?? boundsCue)?.text || "Caption", style, width, height);
-      onBounds?.(measured);
+      const key = `${measured.x.toFixed(1)}|${measured.y.toFixed(1)}|${measured.w.toFixed(1)}|${measured.h.toFixed(1)}`;
+      if (key !== lastBoundsKeyRef.current) {
+        lastBoundsKeyRef.current = key;
+        onBounds?.(measured);
+      }
     };
 
     draw();
