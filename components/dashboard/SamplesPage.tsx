@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PlayCircle } from "lucide-react";
+import { Play } from "lucide-react";
 import { SAMPLE_PROJECTS } from "@/lib/samples/manifest";
 import { touchProject, writeActiveProject } from "@/lib/projects/storage";
 import { captureVideoFrame } from "@/lib/media/captureVideoFrame";
@@ -15,22 +15,20 @@ function formatDuration(totalSeconds: number): string {
   return `${m}:${String(rem).padStart(2, "0")}`;
 }
 
-function SampleThumb({ video, poster, title }: { video: string; poster?: string; title: string }) {
+function AutoPoster({ video, poster, alt }: { video: string; poster?: string; alt: string }) {
   const [autoPoster, setAutoPoster] = useState<string | null>(null);
-
   useEffect(() => {
     if (poster) return;
     let cancelled = false;
     void captureVideoFrame(video, 0.2)
       .then((dataUrl) => { if (!cancelled) setAutoPoster(dataUrl); })
-      .catch(() => { /* ignore - fallback icon remains */ });
+      .catch(() => { /* ignore */ });
     return () => { cancelled = true; };
   }, [video, poster]);
-
   const src = poster || autoPoster;
-  if (!src) return <PlayCircle size={34} aria-hidden="true" />;
+  if (!src) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={`${title} thumbnail`} />;
+  return <img src={src} alt={alt} className={styles.netflixCardPoster} />;
 }
 
 export function SamplesPage() {
@@ -71,30 +69,27 @@ export function SamplesPage() {
             <p>Add real sample assets and pre-generated caption data in <code>lib/samples/manifest.ts</code>. Sample projects are data-driven and will appear here automatically.</p>
           </div>
         ) : (
-          <div className={styles.sampleGrid}>
-            {SAMPLE_PROJECTS.map((sample) => {
-              const posterSrc = sample.poster;
-              return (
-                <article key={sample.id} className={styles.sampleCard}>
-                  <button type="button" className={styles.sampleThumb} onClick={() => openSample(sample.id)} aria-label={`Open ${sample.title} sample`}>
-                    <SampleThumb video={sample.video} poster={posterSrc} title={sample.title} />
-                    <span className={styles.sampleDuration}>{formatDuration(sample.durationSec)}</span>
-                  </button>
-                  <div className={styles.sampleBody}>
-                    <h3 className={styles.sampleTitle}>{sample.title}</h3>
-                    {sample.description ? <p className={styles.cardDesc}>{sample.description}</p> : null}
-                    <div className={styles.sampleMeta}>
-                      <span className={styles.metaChip}>{sample.languageCode}</span>
-                      <span className={styles.metaChip}>{sample.mode}</span>
-                      <span className={styles.metaChip}>Pre-captioned</span>
-                    </div>
-                    <div style={{ display: "flex", gap: 10, marginTop: 4, flexWrap: "wrap" }}>
-                      <button type="button" className={styles.openBtn} onClick={() => openSample(sample.id)}>Open in Editor</button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+          <div className={styles.sampleCardsRow}>
+            {SAMPLE_PROJECTS.map((sample) => (
+              <button
+                key={sample.id}
+                type="button"
+                className={styles.netflixCard}
+                aria-label={`Open ${sample.title} sample, ${sample.description}, ${formatDuration(sample.durationSec)}`}
+                onClick={() => openSample(sample.id)}
+              >
+                <div className={styles.netflixCardMedia} aria-hidden="true">
+                  <AutoPoster video={sample.video} poster={sample.poster} alt="" />
+                </div>
+                <div className={styles.netflixCardGradient} aria-hidden="true" />
+                <span className={styles.netflixDuration}>{formatDuration(sample.durationSec)}</span>
+                <span className={styles.netflixPlay} aria-hidden="true"><Play size={18} fill="currentColor" /></span>
+                <div className={styles.netflixCopy}>
+                  <p className={styles.netflixTitle}>{sample.title}</p>
+                  <p className={styles.netflixDesc}>{sample.description}</p>
+                </div>
+              </button>
+            ))}
           </div>
         )}
       </section>
