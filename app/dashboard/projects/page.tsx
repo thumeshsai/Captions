@@ -1,5 +1,5 @@
-import { ProjectsPage } from "@/components/dashboard/ProjectsPage";
+import { redirect } from "next/navigation";
 
 export default function DashboardProjectsRoute() {
-  return <ProjectsPage />;
+  redirect("/dashboard#my-projects");
 }

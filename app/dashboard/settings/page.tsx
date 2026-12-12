@@ -1,5 +1,5 @@
-import { SettingsPage } from "@/components/dashboard/SettingsPage";
+import { redirect } from "next/navigation";
 
 export default function DashboardSettingsRoute() {
-  return <SettingsPage />;
+  redirect("/dashboard#settings");
 }

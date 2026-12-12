@@ -1,5 +1,5 @@
-import { SamplesPage } from "@/components/dashboard/SamplesPage";
+import { redirect } from "next/navigation";
 
 export default function DashboardSamplesRoute() {
-  return <SamplesPage />;
+  redirect("/dashboard#sample-videos");
 }

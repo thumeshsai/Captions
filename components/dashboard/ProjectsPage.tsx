@@ -1,27 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Film, MoreHorizontal, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import { deleteProject, readProjects, setProjectHiddenFromRecent, touchProject, upsertProject, writeActiveProject } from "@/lib/projects/storage";
-import { deleteProjectMedia } from "@/lib/media/storage";
+import { deleteProjectMedia, loadMediaSelection } from "@/lib/media/storage";
+import { captureVideoFrame } from "@/lib/media/captureVideoFrame";
 import type { ProjectRecord } from "@/lib/projects/types";
 import styles from "./Dashboard.module.css";
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "Recently";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-function formatDuration(totalSeconds: number): string {
-  const s = Math.max(0, Math.round(totalSeconds));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}:${String(rem).padStart(2, "0")}`;
-}
-
-type StatusFilter = "all" | "draft" | "exported" | "sample";
 
 export function ProjectsPage() {
   const router = useRouter();
@@ -29,11 +16,16 @@ export function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [menuProjectId, setMenuProjectId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [thumbMid, setThumbMid] = useState<number>(220);
+  const thumbGenRef = useRef<Set<string>>(new Set());
 
   const reloadProjects = useCallback(() => {
-    const next = readProjects().sort((a, b) => (b.lastEditedAt || b.lastOpenedAt || b.updatedAt).localeCompare(a.lastEditedAt || a.lastOpenedAt || a.updatedAt));
+    const next = readProjects()
+      .filter((p) => !(p.projectType === "sample" && p.status === "sample"))
+      .sort((a, b) => (b.lastEditedAt || b.lastOpenedAt || b.updatedAt).localeCompare(a.lastEditedAt || a.lastOpenedAt || a.updatedAt));
     setProjects(next);
     setMounted(true);
   }, []);
@@ -45,6 +37,32 @@ export function ProjectsPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [reloadProjects]);
 
+  // Best-effort thumbnail generation for old projects missing poster.
+  useEffect(() => {
+    if (!mounted) return;
+    for (const project of projects) {
+      if (project.thumbnailDataUrl || project.mediaKind !== "video") continue;
+      if (thumbGenRef.current.has(project.projectId)) continue;
+      thumbGenRef.current.add(project.projectId);
+      void (async () => {
+        try {
+          const media = await loadMediaSelection(project.projectId);
+          if (!media?.blob) return;
+          const url = URL.createObjectURL(media.blob);
+          try {
+            const dataUrl = await captureVideoFrame(url, 1);
+            upsertProject({ ...project, thumbnailDataUrl: dataUrl, updatedAt: new Date().toISOString() });
+            reloadProjects();
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        } catch {
+          // ignore - show placeholder
+        }
+      })();
+    }
+  }, [mounted, projects, reloadProjects]);
+
   useEffect(() => {
     if (!menuProjectId) return;
     const onDown = (e: MouseEvent) => {
@@ -55,18 +73,32 @@ export function ProjectsPage() {
     return () => document.removeEventListener("mousedown", onDown);
   }, [menuProjectId]);
 
-  // projects are loaded on mount/focus via reloadProjects().
+  const updateCarouselState = useCallback(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 8);
+    setCanScrollRight(el.scrollLeft < maxScrollLeft - 8);
+    const firstCard = el.querySelector<HTMLElement>("[data-project-card='true']");
+    const thumb = firstCard?.querySelector<HTMLElement>("[data-project-thumb='true']");
+    if (firstCard && thumb) {
+      const cardRect = firstCard.getBoundingClientRect();
+      const thumbRect = thumb.getBoundingClientRect();
+      setThumbMid((thumbRect.top - cardRect.top) + thumbRect.height / 2);
+    }
+  }, []);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return projects.filter((p) => {
-      if (statusFilter === "draft" && !(p.status === "draft" || p.status === "in_progress")) return false;
-      if (statusFilter === "exported" && p.status !== "exported") return false;
-      if (statusFilter === "sample" && p.projectType !== "sample") return false;
-      if (q && !`${p.name} ${p.fileName ?? ""} ${p.selectedOutputStyle ?? ""} ${p.selectedTemplate ?? ""}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [projects, query, statusFilter]);
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    updateCarouselState();
+    const onScroll = () => updateCarouselState();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => updateCarouselState()) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", updateCarouselState);
+    return () => { el.removeEventListener("scroll", onScroll); ro?.disconnect(); window.removeEventListener("resize", updateCarouselState); };
+  }, [mounted, projects.length, updateCarouselState]);
 
   const openProject = (record: ProjectRecord) => {
     writeActiveProject({
@@ -106,6 +138,17 @@ export function ProjectsPage() {
     reloadProjects();
   };
 
+  const scrollCarousel = (dir: -1 | 1) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const cards = Array.from(el.querySelectorAll<HTMLElement>("[data-project-card='true']"));
+    if (cards.length === 0) { el.scrollBy({ left: dir * Math.round(el.clientWidth * 0.75), behavior: "smooth" }); return; }
+    const cardWidth = cards[0].getBoundingClientRect().width;
+    const gap = 16;
+    const visibleCount = Math.max(1, Math.floor((el.clientWidth + gap) / (cardWidth + gap)));
+    el.scrollBy({ left: dir * visibleCount * (cardWidth + gap), behavior: "smooth" });
+  };
+
   return (
     <>
       <section className={styles.pageHeaderRow}>
@@ -119,63 +162,69 @@ export function ProjectsPage() {
         </Link>
       </section>
 
-      <section className={styles.section} aria-label="Project library">
-        <div className={styles.filtersRow}>
-          <input
-            className={styles.searchInput}
-            type="search"
-            placeholder="Search projects..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search projects"
-          />
-          <div className={styles.filterChips}>
-            {(["all", "draft", "exported", "sample"] as const).map((f) => (
-              <button key={f} type="button" className={`${styles.filterChip} ${statusFilter === f ? styles.filterChipActive : ""}`} onClick={() => setStatusFilter(f)}>
-                {f === "all" ? "All" : f === "draft" ? "Drafts" : f === "exported" ? "Exported" : "Samples"}
-              </button>
-            ))}
-          </div>
-        </div>
-
+      <section className={`${styles.section} ${styles.projectsSection}`} aria-label="Project library">
         {deleteError ? <div className={styles.emptyState} role="alert"><p className={styles.emptyTitle}>Action failed</p><p>{deleteError}</p></div> : null}
 
         {!mounted ? (
+          <div className={styles.emptyState}><p className={styles.emptyTitle}>Loading projects...</p></div>
+        ) : projects.length === 0 ? (
           <div className={styles.emptyState}>
-            <p className={styles.emptyTitle}>Loading projects...</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className={styles.emptyState}>
-            <p className={styles.emptyTitle}>{projects.length === 0 ? "No projects yet" : "No matching projects"}</p>
-            <p>{projects.length === 0 ? "Upload a video from the Dashboard to create your first project." : "Try a different search or filter."}</p>
+            <p className={styles.emptyTitle}>No projects yet</p>
+            <p>Upload a video from the Dashboard to create your first project.</p>
           </div>
         ) : (
-          <div className={styles.projectGrid}>
-            {filtered.map((project) => {
-              const statusLabel =
-                project.projectType === "sample" ? "Sample" :
-                project.status === "exported" && project.hasUnexportedChanges ? "Changes not exported" :
-                project.status === "exported" ? "Exported" :
-                project.status === "in_progress" ? "In progress" : "Draft";
-              const actionLabel = project.status === "exported" && !project.hasUnexportedChanges ? "Open Project" : "Resume Editing";
-              const menuOpen = menuProjectId === project.projectId;
-              return (
-                <article key={project.projectId} className={styles.projectCard}>
-                  <button type="button" className={styles.projectThumb} onClick={() => openProject(project)} aria-label={`Open ${project.name}`}>
-                    {project.thumbnailDataUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={project.thumbnailDataUrl} alt="" className={styles.projectThumbImg} />
-                    ) : (
-                      <span className={styles.projectThumbFallback}><Film size={28} /><span className={styles.projectThumbFallbackText}>No thumbnail</span></span>
-                    )}
-                    <span className={styles.projectPlayOverlay} aria-hidden="true"><Play size={20} fill="currentColor" /></span>
-                    {typeof project.durationSec === "number" ? <span className={styles.projectDuration}>{formatDuration(project.durationSec)}</span> : null}
-                  </button>
+          <div className={styles.projectCarouselWrap}>
+            {canScrollLeft ? <div className={`${styles.carouselFade} ${styles.carouselFadeLeft}`} aria-hidden="true" /> : null}
+            {canScrollRight ? <div className={`${styles.carouselFade} ${styles.carouselFadeRight}`} aria-hidden="true" /> : null}
 
-                  <div className={styles.projectCardTop}>
-                    <span className={`${styles.projectStatus} ${project.status === "exported" && !project.hasUnexportedChanges ? styles.projectStatusExported : styles.projectStatusDraft}`}>{statusLabel}</span>
+            {canScrollLeft ? (
+              <button type="button" className={`${styles.carouselEdgeBtn} ${styles.carouselEdgeBtnLeft}`} style={{ top: `${thumbMid}px` }} aria-label="Previous projects" onClick={() => scrollCarousel(-1)}>
+                <ChevronLeft size={22} />
+              </button>
+            ) : null}
+            {canScrollRight ? (
+              <button type="button" className={`${styles.carouselEdgeBtn} ${styles.carouselEdgeBtnRight}`} style={{ top: `${thumbMid}px` }} aria-label="Next projects" onClick={() => scrollCarousel(1)}>
+                <ChevronRight size={22} />
+              </button>
+            ) : null}
+
+            <div className={styles.projectCarousel} ref={carouselRef} tabIndex={0} aria-label="My projects carousel">
+              {projects.map((project) => {
+                const isExported = project.projectType !== "sample" && project.status === "exported" && !project.hasUnexportedChanges;
+                const statusLabel = isExported ? "Exported" : "Draft";
+                const actionLabel = isExported ? "Edit" : "Resume";
+                const menuOpen = menuProjectId === project.projectId;
+                return (
+                  <article key={project.projectId} className={`${styles.projectCard} ${styles.carouselCard}`} data-project-card="true">
+                    <div className={styles.projectThumb} data-project-thumb="true">
+                      <button type="button" className={styles.projectThumbHit} onClick={() => openProject(project)} aria-label={`Open ${project.name}`}>
+                        {project.thumbnailDataUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={project.thumbnailDataUrl} alt="" className={styles.projectThumbImg} />
+                        ) : (
+                          <span className={styles.projectThumbFallback} aria-hidden="true">
+                            <span className={styles.projectThumbFallbackText}>No preview</span>
+                          </span>
+                        )}
+                        <span className={styles.projectThumbGradient} aria-hidden="true" />
+                      </button>
+
+                      <span className={`${styles.projectStatus} ${isExported ? styles.projectStatusExported : styles.projectStatusDraft}`}>{statusLabel}</span>
+
+                      <div className={styles.projectThumbCopy}>
+                        <p className={styles.projectName} title={project.name}>{project.name}</p>
+                      </div>
+
+                      <div className={styles.projectThumbAction}>
+                        <button type="button" className={`${styles.projectOpen} ${isExported ? styles.projectOpenExported : styles.projectOpenDraft}`} onClick={() => openProject(project)}>
+                          <span className={styles.projectOpenArrow} aria-hidden="true">→</span>
+                          <span>{actionLabel}</span>
+                        </button>
+                      </div>
+                    </div>
+
                     <div className={styles.projectMenuWrap} data-project-menu-wrap="true">
-                      <button type="button" className={styles.projectMenuBtn} aria-label={`Project actions for ${project.name}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuProjectId((id) => (id === project.projectId ? null : project.projectId))}>
+                      <button type="button" className={styles.projectMenuBtn} aria-label={`Project actions for ${project.name}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => { e.stopPropagation(); setMenuProjectId((id) => (id === project.projectId ? null : project.projectId)); }}>
                         <MoreHorizontal size={16} />
                       </button>
                       {menuOpen ? (
@@ -188,21 +237,10 @@ export function ProjectsPage() {
                         </div>
                       ) : null}
                     </div>
-                  </div>
-
-                  <div className={styles.projectInfo}>
-                    <p className={styles.projectName} title={project.name}>{project.name}</p>
-                    <p className={styles.projectEdited}>Last edited {formatDate(project.lastEditedAt || project.lastOpenedAt || project.updatedAt)}</p>
-                    <div className={styles.projectMeta}>
-                      {project.selectedOutputStyle ? <span className={styles.metaChip}>{project.selectedOutputStyle}</span> : <span className={styles.metaChip}>No style yet</span>}
-                      {project.selectedTemplate ? <span className={styles.metaChip}>{project.selectedTemplate}</span> : <span className={styles.metaChip}>Default template</span>}
-                    </div>
-                  </div>
-
-                  <button type="button" className={styles.projectOpen} onClick={() => openProject(project)}>{actionLabel}</button>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

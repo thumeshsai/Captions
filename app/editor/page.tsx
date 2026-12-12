@@ -1446,7 +1446,7 @@ function StudioApp() {
         {exportMeta.exportStatus === "exported" && exportMeta.hasUnexportedChanges ? <span className={styles.exportNotice}>New changes not exported</span> : null}
       </div>
       <div className={styles.topActions}>
-        <Link href="/dashboard" className={styles.secondaryButton} onClick={() => { clearActiveProject(); }}>
+        <Link href="/dashboard" className={styles.secondaryButton} onClick={() => { window.dispatchEvent(new Event("pagehide")); clearActiveProject(); }}>
           <RotateCcw size={14} aria-hidden="true" /> Dashboard
         </Link>
         {!isSampleProject ? (
