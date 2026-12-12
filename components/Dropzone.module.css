@@ -1,4 +1,4 @@
-.card {
+﻿.card {
   --dz-bg: #14110C;
   --dz-border: rgba(255, 209, 102, 0.25);
   --dz-hot: rgba(255, 209, 102, 0.35);
@@ -351,16 +351,18 @@
   flex: 0 0 auto;
   min-height: 0;
   height: clamp(240px, 44vh, 340px);
-  border-radius: 26px;
-  border: 1px solid #3A2F18;
-  background: linear-gradient(100deg, #15120D 0%, #1A1610 45%, #14110D 100%);
-  box-shadow: 0 18px 50px rgba(0,0,0,0.28);
+  border-radius: 28px;
+  border: 1px solid rgba(255, 209, 102, 0.16);
+  background:
+    radial-gradient(ellipse 55% 80% at 85% 40%, rgba(255, 209, 102, 0.10) 0%, rgba(255,209,102,0.0) 70%),
+    linear-gradient(110deg, #151311 0%, #191613 45%, #131210 100%);
+  box-shadow: 0 20px 48px rgba(0,0,0,0.28);
   overflow: hidden;
   display: flex;
   align-items: stretch;
   cursor: pointer;
 }
-.heroBannerDragging { border-color: #F4A623; box-shadow: 0 0 0 1px rgba(244,166,35,0.25), 0 18px 50px rgba(0,0,0,0.28); }
+.heroBannerDragging { border-color: #ffd166; box-shadow: 0 0 0 1px rgba(255,209,102,0.25), 0 18px 50px rgba(0,0,0,0.28); }
 .heroGlow {
   position: absolute;
   right: 6%;
@@ -390,7 +392,7 @@
   line-height: 1.2;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #F4A623;
+  color: #fff4a5;
 }
 .heroTitle {
   margin: 0;
@@ -415,14 +417,14 @@
 .heroBrowseBtn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 48px; padding: 14px 32px; border: 0; border-radius: 999px;
-  background: #F4A623; color: #1A1205;
+  background: #ffd166; color: #0c0b0a;
   font-family: var(--font-manrope), "Manrope", sans-serif; font-size: 16px; font-weight: 800; line-height: 1;
   cursor: pointer; transition: background-color 160ms ease;
 }
-.heroBrowseBtn:hover:not(:disabled) { background: #FFB84A; }
+.heroBrowseBtn:hover:not(:disabled) { background: #FFE08A; transform: translateY(-1px); }
 .heroBrowseBtn:disabled { opacity: 0.7; cursor: progress; }
 .heroBrowseBtn:focus-visible, .heroGhostBtn:focus-visible {
-  outline: 2px solid #F4A623; outline-offset: 2px;
+  outline: 2px solid #ffd166; outline-offset: 2px;
 }
 .heroGhostBtn {
   border: 0; background: transparent; padding: 8px 0; color: #A8A196;
@@ -437,10 +439,10 @@
   font-size: 11px; font-weight: 500; letter-spacing: 0.04em; line-height: 1;
 }
 .heroNote { margin: 0; display: flex; align-items: center; gap: 8px; color: #A8A196; font-family: var(--font-manrope), "Manrope", sans-serif; font-size: 13px; line-height: 1.4; }
-.heroNoteIcon { color: #F4A623; flex: 0 0 auto; }
+.heroNoteIcon { color: #ffd166; flex: 0 0 auto; }
 .heroError { margin: 0; display: flex; align-items: flex-start; gap: 8px; color: #FFB0A8; font-size: 13px; line-height: 1.4; font-family: var(--font-manrope), "Manrope", sans-serif; }
 .heroError svg { flex: 0 0 auto; margin-top: 1px; }
-.heroDropHint { margin: 0; color: #F4A623; font-family: var(--font-manrope), "Manrope", sans-serif; font-size: 13px; font-weight: 700; }
+.heroDropHint { margin: 0; color: #fff4a5; font-family: var(--font-manrope), "Manrope", sans-serif; font-size: 13px; font-weight: 700; }
 .heroRight { position: relative; z-index: 2; flex: 0 0 auto; width: min(38%, 420px); display: flex; align-items: center; justify-content: center; padding: 20px 24px 20px 0; }
 .heroOrb { width: clamp(140px, 32vh, 250px); height: clamp(140px, 32vh, 250px); }
 .heroFileInput { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -457,11 +459,61 @@
   .heroSub, .heroFormats, .heroGhostBtn { display: none; }
   .heroActions { margin-top: 2px; }
   .heroBrowseBtn { width: 100%; min-height: 44px; padding: 12px 20px; font-size: 15px; }
-  .heroRight { width: 96px; padding: 10px 10px 10px 0; align-items: flex-start; }
+  .heroRight { width: auto; padding: 8px 14px 14px; justify-content: center; }
   .heroOrb { width: 84px; height: 84px; }
   .heroNote { font-size: 11px; }
 }
 @media (max-width: 420px) {
-  .heroRight { display: none; }
+  .heroRight { width: 100%; padding: 0 14px 14px; justify-content: center; }
   .heroLeft { padding: 14px; }
+}
+
+.phonePreview { width: clamp(140px, 16vw, 190px); aspect-ratio: 9 / 18; border-radius: 28px; background: #0c0b0a; border: 1px solid rgba(255, 253, 212, 0.18); box-shadow: 0 18px 40px rgba(0,0,0,0.35); padding: 10px; position: relative; }
+.phoneNotch { width: 42%; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); margin: 2px auto 10px; }
+.phoneScreen { height: calc(100% - 22px); border-radius: 18px; background: linear-gradient(180deg, #1a1917 0%, #0f0e0d 100%); border: 1px solid rgba(255,255,255,0.06); overflow: hidden; position: relative; }
+.phoneVideoMock { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 16px 12px 22px; background: linear-gradient(180deg, rgba(255,244,236,0.06) 0%, rgba(12,11,10,0.1) 40%, rgba(12,11,10,0.72) 100%), radial-gradient(circle at 50% 35%, rgba(255,209,102,0.18), transparent 45%); }
+.phoneGlow { position: absolute; width: 120px; height: 120px; top: 20%; left: 50%; transform: translateX(-50%); border-radius: 999px; background: radial-gradient(circle, rgba(255,209,102,0.24), rgba(255,209,102,0)); filter: blur(2px); }
+.phoneCaption { position: relative; margin: 0; text-align: center; font-family: var(--font-noto-telugu), 'Noto Sans Telugu', sans-serif; font-size: clamp(14px, 1.6vw, 20px); line-height: 1.45; font-weight: 700; color: #fff4ec; text-shadow: 0 2px 10px rgba(0,0,0,0.45); }
+.phoneCaptionActive { color: #0c0b0a; background: #ffd166; padding: 0.08em 0.28em; border-radius: 6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+@media (max-width: 820px) { .phonePreview { width: 120px; } }
+
+
+/* Dashboard hero: editor-style mini preview */
+.editorPreviewFrame { width: min(100%, 200px); aspect-ratio: 9 / 16; border-radius: 18px; padding: 6px; background: #141312; border: 1px solid rgba(255,253,212,0.14); box-shadow: 0 18px 40px rgba(0,0,0,0.32); }
+.editorPreviewVideo { position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; background: #0c0b0a; }
+.editorPreviewPoster { position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, rgba(255,209,102,0.16), transparent 35%), linear-gradient(180deg, #3a3631 0%, #1a1816 35%, #0f0e0d 100%); }
+.editorPreviewShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,11,10,0.02) 0%, rgba(12,11,10,0.15) 45%, rgba(12,11,10,0.62) 100%); }
+.editorPreviewCaptionWrap { position: absolute; left: 8%; right: 8%; bottom: 16%; display: flex; justify-content: center; text-align: center; }
+.editorPreviewCaption { margin: 0; font-family: var(--font-noto-telugu), 'Noto Sans Telugu', sans-serif; font-size: clamp(14px, 1.5vw, 20px); line-height: 1.45; font-weight: 700; color: #fff4ec; text-shadow: 0 2px 10px rgba(0,0,0,0.55); }
+.editorPreviewHighlight { color: #0c0b0a; background: #ffd166; padding: 0.08em 0.28em; border-radius: 6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.editorPreviewControls { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px; opacity: 0.9; }
+.editorPreviewPlay { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 8px solid #fff4ec; flex: 0 0 auto; }
+.editorPreviewBar { flex: 1; height: 3px; border-radius: 999px; background: rgba(255,253,212,0.22); overflow: hidden; }
+.editorPreviewBarFill { display: block; width: 38%; height: 100%; border-radius: 999px; background: #ffd166; }
+
+.miniReel {
+  position: relative;
+  height: 320px;
+  aspect-ratio: 9 / 16;
+  flex-shrink: 0;
+  align-self: center;
+  margin-right: 120px;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 253, 212, 0.2);
+  background: #0c0b0a;
+}
+.miniReelVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+@media (max-width: 800px) {
+  .heroBanner { flex-direction: column; height: auto; }
+  .heroRight { width: 100%; padding: 0 16px 16px; justify-content: center; }
+  .miniReel { margin: 0 auto; height: 260px; }
+}
+@media (max-width: 420px) {
+  .miniReel { height: 220px; margin: 0 auto; }
 }

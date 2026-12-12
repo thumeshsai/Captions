@@ -1,24 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import {
-  Clapperboard,
-  Clock,
-  Film,
-  FolderOpen,
-  HelpCircle,
-  LayoutDashboard,
-  Settings,
-} from "lucide-react";
+import { Clock, Film, FolderOpen, HelpCircle, LayoutDashboard } from "lucide-react";
 import styles from "./Dashboard.module.css";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/projects", label: "My Projects", icon: FolderOpen },
   { href: "/dashboard/samples", label: "Sample Videos", icon: Film },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings },
   { href: "/dashboard/support", label: "Help", icon: HelpCircle },
 ] as const;
 
@@ -29,8 +20,20 @@ function isActive(pathname: string, href: string, exact?: boolean): boolean {
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [activeHref, setActiveHref] = useState(pathname);
+  const [prevPathname, setPrevPathname] = useState(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setActiveHref(pathname);
+  }
+
+  useEffect(() => {
+    for (const item of navItems) router.prefetch(item.href);
+  }, [router]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -50,21 +53,26 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     <div className={styles.page}>
       <div className={styles.shell}>
         <header className={styles.topNav}>
+          <div className={styles.navGlow} aria-hidden="true" />
           <div className={styles.topNavLeft}>
             <Link href="/dashboard" className={styles.brand} aria-label="Caption Studios dashboard">
-              <span className={styles.brandMark} aria-hidden="true"><Clapperboard size={20} /></span>
-              <span className={styles.brandName}>Caption Studios</span>
+              <span className={styles.brandName}>
+                caption<span className={styles.brandAccent}>studios</span>
+              </span>
             </Link>
           </div>
 
           <nav className={styles.pillNav} aria-label="Primary">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = isActive(pathname, item.href, "exact" in item ? item.exact : false);
+              const active = isActive(activeHref, item.href, "exact" in item ? item.exact : false);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch
+                  onMouseEnter={() => router.prefetch(item.href)}
+                  onClick={() => setActiveHref(item.href)}
                   className={`${styles.pillNavItem} ${active ? styles.pillNavItemActive : ""}`}
                   aria-current={active ? "page" : undefined}
                 >
@@ -76,9 +84,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className={styles.topNavRight}>
-            <div className={styles.usagePill} aria-label="Usage: account-based">
+            <div className={styles.usagePill} aria-label="Usage">
               <Clock size={14} aria-hidden="true" />
-              <span className={styles.usagePillText}>Usage: account-based</span>
+              <span className={styles.usagePillText}>Usage</span>
             </div>
             <div className={styles.avatarWrap} ref={menuRef}>
               <button
@@ -94,8 +102,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               {menuOpen ? (
                 <div className={styles.avatarMenu} role="menu" aria-label="Account">
                   <div className={styles.avatarMenuMeta} role="none">
-                    <span className={styles.avatarMenuLabel}>Usage</span>
-                    <span className={styles.avatarMenuValue}>Account-based</span>
+                    <span className={styles.avatarMenuLabel}>Workspace</span>
+                    <span className={styles.avatarMenuValue}>Local</span>
                   </div>
                 </div>
               ) : null}
@@ -110,11 +118,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <nav className={styles.mobileTabBar} aria-label="Primary">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = isActive(pathname, item.href, "exact" in item ? item.exact : false);
+            const active = isActive(activeHref, item.href, "exact" in item ? item.exact : false);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
+                onMouseEnter={() => router.prefetch(item.href)}
+                onClick={() => setActiveHref(item.href)}
                 className={`${styles.mobileTab} ${active ? styles.mobileTabActive : ""}`}
                 aria-current={active ? "page" : undefined}
                 aria-label={item.label}

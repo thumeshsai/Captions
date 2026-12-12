@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Film, MoreHorizontal, Pencil, Play, Trash2, X } from "lucide-react";
+import { Film, MoreHorizontal, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { deleteProject, readProjects, setProjectHiddenFromRecent, touchProject, upsertProject, writeActiveProject } from "@/lib/projects/storage";
 import { deleteProjectMedia } from "@/lib/media/storage";
 import type { ProjectRecord } from "@/lib/projects/types";
@@ -107,10 +108,15 @@ export function ProjectsPage() {
 
   return (
     <>
-      <section className={styles.welcome}>
-        <p className={styles.eyebrow}>Library</p>
-        <h1 className={styles.heading}>My Projects</h1>
-        <p className={styles.subheading}>All your saved caption projects in one place.</p>
+      <section className={styles.pageHeaderRow}>
+        <div>
+          <p className={styles.eyebrow}>Library</p>
+          <h1 className={styles.heading}>My Projects</h1>
+        </div>
+        <Link href="/dashboard" className={styles.primaryBtn}>
+          <Plus size={16} aria-hidden="true" />
+          New project
+        </Link>
       </section>
 
       <section className={styles.section} aria-label="Project library">

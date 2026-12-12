@@ -10,7 +10,6 @@ import { getMediaKind } from "@/lib/media/validate";
 import { makeProjectId, readProjects, saveProjectDraft, touchProject, writeActiveProject } from "@/lib/projects/storage";
 import type { ProjectRecord } from "@/lib/projects/types";
 import { SAMPLE_CARDS, type SampleCardManifest, type SampleCaptionsFile } from "@/lib/samples/manifest";
-import { captureVideoFrame } from "@/lib/media/captureVideoFrame";
 import { DEFAULT_CAPTION_SETTINGS } from "@/lib/timeline/types";
 import type { Cue, WordsPerLine } from "@/lib/subtitles/types";
 import type { TranscriptItem } from "@/lib/sarvam/types";
@@ -65,20 +64,54 @@ async function probeUrl(url: string): Promise<boolean> {
   }
 }
 
-function AutoPoster({ video, poster, alt }: { video: string; poster?: string; alt: string }) {
-  const [autoPoster, setAutoPoster] = useState<string | null>(null);
+function SamplePreviewVideo({ video, poster }: { video: string; poster?: string }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+
   useEffect(() => {
-    if (poster) return;
-    let cancelled = false;
-    void captureVideoFrame(video, 0.2)
-      .then((dataUrl) => { if (!cancelled) setAutoPoster(dataUrl); })
-      .catch(() => { /* no thumbnail available */ });
-    return () => { cancelled = true; };
-  }, [video, poster]);
-  const src = poster || autoPoster;
-  if (!src) return null;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={styles.netflixCardPoster} />;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setIsVisible(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (isVisible) {
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        void playPromise.catch(() => {
+          // Autoplay can be blocked by browser policy; keep muted preview fallback.
+        });
+      }
+    } else {
+      el.pause();
+    }
+  }, [isVisible]);
+
+  return (
+    <video
+      ref={ref}
+      className={styles.netflixCardPoster}
+      src={video}
+      poster={poster}
+      muted
+      loop
+      playsInline
+      autoPlay
+      preload="metadata"
+      aria-hidden="true"
+      tabIndex={-1}
+    />
+  );
 }
 
 export function DashboardHome() {
@@ -290,12 +323,12 @@ export function DashboardHome() {
                     onClick={() => { void openSample(sample); }}
                   >
                     <div className={styles.netflixCardMedia} aria-hidden="true">
-                      <AutoPoster video={sample.video} poster={sample.poster} alt="" />
+                      <SamplePreviewVideo video={sample.video} poster={sample.poster} />
                     </div>
                     <div className={styles.netflixCardGradient} aria-hidden="true" />
                     <span className={styles.netflixDuration}>{formatDuration(sample.durationSec)}</span>
                     {isMissing ? <span className={styles.netflixComingSoon}>Check file</span> : null}
-                    {isLoading ? <span className={styles.netflixComingSoon}>Loading…</span> : null}
+                    {isLoading ? <span className={styles.netflixComingSoon}>Loading...</span> : null}
                     <span className={styles.netflixPlay} aria-hidden="true"><Play size={18} fill="currentColor" /></span>
                     <div className={styles.netflixCopy}>
                       <p className={styles.netflixTitle}>{sample.title}</p>

@@ -59,7 +59,9 @@ export function SamplesPage() {
       <section className={styles.welcome}>
         <p className={styles.eyebrow}>Gallery</p>
         <h1 className={styles.heading}>Sample Videos</h1>
-        <p className={styles.subheading}>Explore pre-captioned demos. Samples open with saved captions and never use AI credits.</p>
+        <p className={styles.subheading}>
+          {SAMPLE_PROJECTS.length} pre-captioned demos. Open one to see the editor with saved captions — no AI credits used.
+        </p>
       </section>
 
       <section className={styles.section} aria-label="Sample video gallery">

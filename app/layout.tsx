@@ -19,6 +19,7 @@ import {
   Ramabhadra,
   Roboto_Slab,
   Space_Grotesk,
+  Zilla_Slab,
 } from "next/font/google";
 import "./globals.css";
 
@@ -155,6 +156,13 @@ const cormorantGaramond = Cormorant_Garamond({
   display: "swap",
 });
 
+const zillaSlab = Zilla_Slab({
+  subsets: ["latin"],
+  weight: ["700"],
+  variable: "--font-zilla-slab",
+  display: "swap",
+});
+
 const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
 
 export const metadata: Metadata = {
@@ -252,9 +260,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         manrope.variable,
         cormorantGaramond.variable,
         robotoSlab.variable,
+        zillaSlab.variable,
       ].join(" ")}
     >
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

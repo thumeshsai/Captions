@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+
+const HERO_REELS = ["/samples/Native.mp4", "/samples/Roman.mp4", "/samples/Mixed.mp4", "/samples/English.mp4"];
 import { AlertCircle, ArrowUpRight, Loader2, Lock, RefreshCw, Upload } from "lucide-react";
 import { readMediaDuration } from "@/lib/media/readMediaDuration";
 import {
@@ -48,6 +50,17 @@ export function Dropzone({ hasSelection, onSelect, variant = "card" }: DropzoneP
   const [isHovered, setIsHovered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+  const [heroReelIndex, setHeroReelIndex] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) return;
+    const timer = window.setInterval(() => {
+      setHeroReelIndex((i) => (i + 1) % HERO_REELS.length);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -192,7 +205,18 @@ export function Dropzone({ hasSelection, onSelect, variant = "card" }: DropzoneP
         </div>
 
         <div className={styles.heroRight} aria-hidden="true">
-          <HalftoneOrb className={styles.heroOrb} boost={boosted ? 1.25 : 1} />
+          <div className={styles.miniReel}>
+            <video
+              key={HERO_REELS[heroReelIndex]}
+              className={styles.miniReelVideo}
+              src={HERO_REELS[heroReelIndex]}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+            />
+          </div>
         </div>
       </section>
     );
