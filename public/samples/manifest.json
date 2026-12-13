@@ -1,0 +1,46 @@
+﻿[
+  {
+    "id": "sample-native",
+    "mode": "transcribe",
+    "languageCode": "te-IN",
+    "title": "Native",
+    "description": "Telugu script",
+    "durationSec": 30,
+    "video": "/samples/Native.mp4",
+    "poster": "/samples/Native.png",
+    "captions": "/samples/captions/native.json"
+  },
+  {
+    "id": "sample-roman",
+    "mode": "translit",
+    "languageCode": "te-IN",
+    "title": "Roman",
+    "description": "Tenglish letters",
+    "durationSec": 30,
+    "video": "/samples/Roman.mp4",
+    "poster": "/samples/Roman.png",
+    "captions": "/samples/captions/roman.json"
+  },
+  {
+    "id": "sample-mixed",
+    "mode": "codemix",
+    "languageCode": "te-IN",
+    "title": "Mixed",
+    "description": "Telugu + English",
+    "durationSec": 30,
+    "video": "/samples/Mixed.mp4",
+    "poster": "/samples/Mixed.png",
+    "captions": "/samples/captions/mixed.json"
+  },
+  {
+    "id": "sample-english",
+    "mode": "translate",
+    "languageCode": "en-IN",
+    "title": "English",
+    "description": "Translated captions",
+    "durationSec": 30,
+    "video": "/samples/English.mp4",
+    "poster": "/samples/English.png",
+    "captions": "/samples/captions/english.json"
+  }
+]
