@@ -14,6 +14,7 @@ import {
   Noto_Sans_Malayalam,
   Noto_Sans_Tamil,
   Noto_Sans_Telugu,
+  Noto_Serif_Telugu,
   Plus_Jakarta_Sans,
   Poppins,
   Ramabhadra,
@@ -69,6 +70,13 @@ const notoTelugu = Noto_Sans_Telugu({
   subsets: ["telugu", "latin"],
   weight: "variable",
   variable: "--font-noto-telugu",
+  display: "swap",
+});
+
+const notoSerifTelugu = Noto_Serif_Telugu({
+  subsets: ["telugu", "latin"],
+  weight: "variable",
+  variable: "--font-noto-serif-telugu",
   display: "swap",
 });
 
@@ -248,6 +256,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         poppins.variable,
         bebasNeue.variable,
         notoTelugu.variable,
+        notoSerifTelugu.variable,
         notoDevanagari.variable,
         notoTamil.variable,
         notoKannada.variable,

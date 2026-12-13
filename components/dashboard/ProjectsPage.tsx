@@ -16,6 +16,13 @@ export function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [menuProjectId, setMenuProjectId] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<ProjectRecord | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<ProjectRecord | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const deleteCancelRef = useRef<HTMLButtonElement | null>(null);
+  const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -40,27 +47,44 @@ export function ProjectsPage() {
   // Best-effort thumbnail generation for old projects missing poster.
   useEffect(() => {
     if (!mounted) return;
-    for (const project of projects) {
-      if (project.thumbnailDataUrl || project.mediaKind !== "video") continue;
-      if (thumbGenRef.current.has(project.projectId)) continue;
-      thumbGenRef.current.add(project.projectId);
-      void (async () => {
+    const missing = projects.filter((p) => !p.thumbnailDataUrl && p.mediaKind === "video" && !thumbGenRef.current.has(p.projectId));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    const run = async () => {
+      let changed = false;
+      for (const project of missing) {
+        if (cancelled) return;
+        thumbGenRef.current.add(project.projectId);
         try {
           const media = await loadMediaSelection(project.projectId);
-          if (!media?.blob) return;
+          if (!media?.blob || cancelled) continue;
           const url = URL.createObjectURL(media.blob);
           try {
             const dataUrl = await captureVideoFrame(url, 1);
-            upsertProject({ ...project, thumbnailDataUrl: dataUrl, updatedAt: new Date().toISOString() });
-            reloadProjects();
+            if (!cancelled) {
+              upsertProject({ ...project, thumbnailDataUrl: dataUrl, updatedAt: new Date().toISOString() });
+              changed = true;
+            }
           } finally {
             URL.revokeObjectURL(url);
           }
         } catch {
           // ignore - show placeholder
         }
-      })();
-    }
+      }
+      if (!cancelled && changed) reloadProjects();
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const useIdle = typeof w.requestIdleCallback === "function";
+    const id = useIdle ? w.requestIdleCallback!(() => { void run(); }, { timeout: 1500 }) : window.setTimeout(() => { void run(); }, 400);
+    return () => {
+      cancelled = true;
+      if (useIdle && typeof w.cancelIdleCallback === "function") {
+        w.cancelIdleCallback(id);
+      } else {
+        window.clearTimeout(id);
+      }
+    };
   }, [mounted, projects, reloadProjects]);
 
   useEffect(() => {
@@ -72,6 +96,30 @@ export function ProjectsPage() {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [menuProjectId]);
+
+  useEffect(() => {
+    if (renameTarget) {
+      const id = window.requestAnimationFrame(() => renameInputRef.current?.focus());
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [renameTarget]);
+
+  useEffect(() => {
+    if (deleteTarget) {
+      const id = window.requestAnimationFrame(() => deleteCancelRef.current?.focus());
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [deleteTarget]);
+
+  const closeRenameDialog = () => {
+    setRenameTarget(null);
+    window.requestAnimationFrame(() => dialogTriggerRef.current?.focus());
+  };
+  const closeDeleteDialog = () => {
+    if (actionBusy) return;
+    setDeleteTarget(null);
+    window.requestAnimationFrame(() => dialogTriggerRef.current?.focus());
+  };
 
   const updateCarouselState = useCallback(() => {
     const el = carouselRef.current;
@@ -117,25 +165,33 @@ export function ProjectsPage() {
   };
 
   const handleDeleteProject = async (record: ProjectRecord) => {
-    const ok = window.confirm(`Delete "${record.name}"? This permanently removes the saved draft from this browser.`);
-    if (!ok) return;
+    setActionBusy(true);
     try {
       deleteProject(record.projectId);
       if (record.projectType === "upload") await deleteProjectMedia(record.projectId);
       setDeleteError(null);
+      setDeleteTarget(null);
       setMenuProjectId(null);
       reloadProjects();
+      window.requestAnimationFrame(() => dialogTriggerRef.current?.focus());
     } catch {
       setDeleteError("Could not delete this project. Please try again.");
+    } finally {
+      setActionBusy(false);
     }
   };
 
-  const handleRenameProject = (record: ProjectRecord) => {
-    const nextName = window.prompt("Rename project", record.name)?.trim();
-    if (!nextName || nextName === record.name) return;
+  const handleRenameProject = (record: ProjectRecord, nextNameRaw: string) => {
+    const nextName = nextNameRaw.trim();
+    if (!nextName || nextName === record.name) {
+      closeRenameDialog();
+      return;
+    }
     upsertProject({ ...record, name: nextName, updatedAt: new Date().toISOString(), lastEditedAt: record.lastEditedAt ?? record.updatedAt });
+    setRenameTarget(null);
     setMenuProjectId(null);
     reloadProjects();
+    window.requestAnimationFrame(() => dialogTriggerRef.current?.focus());
   };
 
   const scrollCarousel = (dir: -1 | 1) => {
@@ -166,11 +222,15 @@ export function ProjectsPage() {
         {deleteError ? <div className={styles.emptyState} role="alert"><p className={styles.emptyTitle}>Action failed</p><p>{deleteError}</p></div> : null}
 
         {!mounted ? (
-          <div className={styles.emptyState}><p className={styles.emptyTitle}>Loading projects...</p></div>
+          <div className={styles.emptyState} aria-busy="true">
+            <p className={styles.emptyTitle}>Loading projects...</p>
+            <p>Checking your saved drafts on this device.</p>
+          </div>
         ) : projects.length === 0 ? (
           <div className={styles.emptyState}>
             <p className={styles.emptyTitle}>No projects yet</p>
-            <p>Upload a video from the Dashboard to create your first project.</p>
+            <p>Upload a reel from the Dashboard to create your first caption project.</p>
+            <Link href="/dashboard#dashboard-home" className={styles.primaryBtn} style={{ marginTop: 16, display: "inline-flex" }}>Go to upload</Link>
           </div>
         ) : (
           <div className={styles.projectCarouselWrap}>
@@ -229,11 +289,11 @@ export function ProjectsPage() {
                       </button>
                       {menuOpen ? (
                         <div className={styles.projectMenu} role="menu">
-                          <button type="button" role="menuitem" className={styles.projectMenuItem} onClick={() => handleRenameProject(project)}><Pencil size={14} aria-hidden="true" /> Rename</button>
+                          <button type="button" role="menuitem" className={styles.projectMenuItem} onClick={(e) => { dialogTriggerRef.current = e.currentTarget.closest('[data-project-menu-wrap="true"]')?.querySelector('button') as HTMLElement | null; setRenameTarget(project); setRenameValue(project.name); setMenuProjectId(null); }}><Pencil size={14} aria-hidden="true" /> Rename</button>
                           <button type="button" role="menuitem" className={styles.projectMenuItem} onClick={() => { setProjectHiddenFromRecent(project.projectId, !project.hiddenFromRecent); setMenuProjectId(null); reloadProjects(); }}>
                             <X size={14} aria-hidden="true" /> {project.hiddenFromRecent ? "Restore to Recent" : "Remove from Recent"}
                           </button>
-                          <button type="button" role="menuitem" className={`${styles.projectMenuItem} ${styles.projectMenuItemDanger}`} onClick={() => { void handleDeleteProject(project); }}><Trash2 size={14} aria-hidden="true" /> Delete project</button>
+                          <button type="button" role="menuitem" className={`${styles.projectMenuItem} ${styles.projectMenuItemDanger}`} onClick={(e) => { dialogTriggerRef.current = e.currentTarget.closest('[data-project-menu-wrap="true"]')?.querySelector('button') as HTMLElement | null; setDeleteTarget(project); setMenuProjectId(null); }}><Trash2 size={14} aria-hidden="true" /> Delete project</button>
                         </div>
                       ) : null}
                     </div>
@@ -244,6 +304,44 @@ export function ProjectsPage() {
           </div>
         )}
       </section>
+
+      {renameTarget ? (
+        <div className={styles.dialogOverlay} role="dialog" aria-modal="true" aria-label="Rename project" onClick={(e) => { if (e.target === e.currentTarget) closeRenameDialog(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeRenameDialog(); } }}>
+          <div className={styles.dialogCard}>
+            <p className={styles.dialogEyebrow}>Project</p>
+            <h2 className={styles.dialogTitle}>Rename project</h2>
+            <label className={styles.dialogField}>
+              <span className={styles.dialogLabel}>Project name</span>
+              <input
+                ref={renameInputRef}
+                className={styles.dialogInput}
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleRenameProject(renameTarget, renameValue); } }}
+                maxLength={80}
+              />
+            </label>
+            <div className={styles.dialogActions}>
+              <button type="button" className={styles.dialogBtnSecondary} onClick={closeRenameDialog}>Cancel</button>
+              <button type="button" className={styles.dialogBtnPrimary} onClick={() => handleRenameProject(renameTarget, renameValue)}>Save</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {deleteTarget ? (
+        <div className={styles.dialogOverlay} role="dialog" aria-modal="true" aria-label="Delete project" onClick={(e) => { if (e.target === e.currentTarget) closeDeleteDialog(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeDeleteDialog(); } }}>
+          <div className={styles.dialogCard}>
+            <p className={styles.dialogEyebrow}>Delete</p>
+            <h2 className={styles.dialogTitle}>Delete project?</h2>
+            <p className={styles.dialogText}>This permanently removes <strong>{deleteTarget.name}</strong> and its saved draft from this browser.</p>
+            <div className={styles.dialogActions}>
+              <button ref={deleteCancelRef} type="button" className={styles.dialogBtnSecondary} disabled={actionBusy} onClick={closeDeleteDialog}>Cancel</button>
+              <button type="button" className={styles.dialogBtnDanger} disabled={actionBusy} onClick={() => { void handleDeleteProject(deleteTarget); }}>{actionBusy ? "Deleting..." : "Delete project"}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

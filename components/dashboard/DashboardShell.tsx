@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Clock, Film, FolderOpen, LayoutDashboard, LogIn, Moon, Settings, Sun, User } from "lucide-react";
+import { Film, FolderOpen, LayoutDashboard, Moon, Sun } from "lucide-react";
 import styles from "./Dashboard.module.css";
 
 const navItems = [
@@ -24,8 +24,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [activeId, setActiveId] = useState<SectionId>(getSectionIdFromPath(pathname));
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const isClickScrollingRef = useRef(false);
   const clickScrollTimeoutRef = useRef<number | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -42,6 +40,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflowY;
+    const prevBodyOverflow = body.style.overflowY;
+    const prevHtmlHeight = html.style.height;
+    const prevBodyHeight = body.style.height;
+    html.style.overflowY = "auto";
+    body.style.overflowY = "auto";
+    html.style.height = "auto";
+    body.style.height = "auto";
+    return () => {
+      html.style.overflowY = prevHtmlOverflow;
+      body.style.overflowY = prevBodyOverflow;
+      html.style.height = prevHtmlHeight;
+      body.style.height = prevBodyHeight;
+    };
+  }, []);
+
+  useEffect(() => {
     setActiveId(getSectionIdFromPath(pathname));
   }, [pathname]);
 
@@ -49,19 +66,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     for (const item of navItems) router.prefetch(item.href);
   }, [router]);
 
-  useEffect(() => {
-    if (!userMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!userMenuRef.current?.contains(e.target as Node)) setUserMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setUserMenuOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [userMenuOpen]);
+
 
   useEffect(() => {
     if (!isDashboardPage) return;
@@ -139,24 +144,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <header className={styles.topNav}>
           <div className={styles.navGlow} aria-hidden="true" />
           <div className={styles.topNavLeft}>
-            <div className={styles.userMenuWrap} ref={userMenuRef}>
-              <button
-                type="button"
-                className={styles.loginBtn}
-                aria-haspopup="menu"
-                aria-expanded={userMenuOpen}
-                onClick={() => setUserMenuOpen((v) => !v)}
-              >
-                <LogIn size={15} aria-hidden="true" />
-                <span className={styles.loginBtnText}>Login</span>
-              </button>
-              {userMenuOpen ? (
-                <div className={styles.avatarMenu} role="menu" aria-label="User menu">
-                  <button type="button" role="menuitem" className={styles.projectMenuItem} onClick={() => setUserMenuOpen(false)}><User size={14} aria-hidden="true" /> Profile</button>
-                  <button type="button" role="menuitem" className={styles.projectMenuItem} onClick={() => setUserMenuOpen(false)}><Settings size={14} aria-hidden="true" /> Settings</button>
-                </div>
-              ) : null}
-            </div>
+            <span className={styles.topNavTag}>Gold &amp; Obsidian</span>
           </div>
 
           <div className={styles.topNavCenter}>

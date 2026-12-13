@@ -31,8 +31,8 @@ describe("caption style presets", () => {
   it("exposes the 20 Punchline presets in order", () => {
     const punchline = CAPTION_STYLE_PRESETS.filter((p) => p.group === "Punchline");
     expect(punchline.map((p) => p.id)).toEqual(PUNCHLINE_IDS);
-    // Tight Grotesk is an additional Clean preset.
-    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual([...PUNCHLINE_IDS, "tight-grotesk"]);
+    // Tight Grotesk is an additional Clean preset. Telugu Serif is a Telugu preset.
+    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual([...PUNCHLINE_IDS, "tight-grotesk", "telugu-serif"]);
   });
 
   it("gives every preset required defaults", () => {

@@ -8,10 +8,10 @@ import { writeActiveProject } from "@/lib/projects/storage";
 import styles from "./Dashboard.module.css";
 
 const SAMPLE_VIDEOS = [
-  { id: "sample-native", src: "/samples/Native.mp4", poster: "/samples/Native.png", label: "Native" },
-  { id: "sample-roman", src: "/samples/Roman.mp4", poster: "/samples/Roman.png", label: "Roman" },
-  { id: "sample-mixed", src: "/samples/Mixed.mp4", poster: "/samples/Mixed.png", label: "Mixed" },
-  { id: "sample-english", src: "/samples/English.mp4", poster: "/samples/English.png", label: "English" },
+  { id: "sample-native", src: "/samples/Native.mp4", poster: "", label: "Native" },
+  { id: "sample-roman", src: "/samples/Roman.mp4", poster: "", label: "Roman" },
+  { id: "sample-mixed", src: "/samples/Mixed.mp4", poster: "", label: "Mixed" },
+  { id: "sample-english", src: "/samples/English.mp4", poster: "", label: "English" },
 ];
 
 type VideoState = "playing" | "paused";
@@ -29,6 +29,9 @@ export function SampleReelsCarousel() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [videoStates, setVideoStates] = useState<Record<string, VideoState>>({});
   const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
+  const [carouselInView, setCarouselInView] = useState(true);
+  const [pageVisible, setPageVisible] = useState(true);
+  const [loadedKeys, setLoadedKeys] = useState<Record<string, boolean>>({});
   const manualPauseRef = useRef<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -40,9 +43,27 @@ export function SampleReelsCarousel() {
   }, []);
 
   useEffect(() => {
+    const root = viewportRef.current;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) => { if (entries[0]) setCarouselInView(entries[0].isIntersecting); },
+      { threshold: 0.05 },
+    );
+    io.observe(root);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onVis = () => setPageVisible(document.visibilityState === "visible");
+    onVis();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
-    const shouldRun = !reducedMotion && !pausedByHover;
+    const shouldRun = !reducedMotion && !pausedByHover && carouselInView && pageVisible;
     if (!shouldRun) {
       if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -67,7 +88,7 @@ export function SampleReelsCarousel() {
       rafRef.current = null;
       lastRef.current = null;
     };
-  }, [pausedByHover, reducedMotion]);
+  }, [pausedByHover, reducedMotion, carouselInView, pageVisible]);
 
   useEffect(() => {
     const root = viewportRef.current;
@@ -75,16 +96,28 @@ export function SampleReelsCarousel() {
     const obs = new IntersectionObserver(
       (entries) => {
         setVisibleKeys((prev) => {
+          let changed = false;
           const next = { ...prev };
           for (const entry of entries) {
             const key = (entry.target as HTMLElement).dataset.key;
             if (!key) continue;
-            next[key] = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+            const val = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+            if (next[key] !== val) { next[key] = val; changed = true; }
           }
-          return next;
+          return changed ? next : prev;
+        });
+        setLoadedKeys((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          for (const entry of entries) {
+            const key = (entry.target as HTMLElement).dataset.key;
+            if (!key) continue;
+            if (entry.isIntersecting && !next[key]) { next[key] = true; changed = true; }
+          }
+          return changed ? next : prev;
         });
       },
-      { root, threshold: [0, 0.35, 0.6] },
+      { root, threshold: [0, 0.35, 0.6], rootMargin: "120px 120px 120px 120px" },
     );
     const nodes = root.querySelectorAll<HTMLElement>("[data-key]");
     nodes.forEach((n) => obs.observe(n));
@@ -97,7 +130,7 @@ export function SampleReelsCarousel() {
       const key = idx < SAMPLE_VIDEOS.length ? `a-${idx}` : `b-${idx - SAMPLE_VIDEOS.length}`;
       const visible = Boolean(visibleKeys[key]);
       const manuallyPaused = Boolean(manualPauseRef.current[key]);
-      const shouldPlay = visible && !manuallyPaused && !reducedMotion;
+      const shouldPlay = visible && !manuallyPaused && !reducedMotion && pageVisible && carouselInView;
       if (shouldPlay) {
         const p = v.play();
         if (p && typeof p.catch === "function") p.catch(() => {});
@@ -105,15 +138,22 @@ export function SampleReelsCarousel() {
         v.pause();
       }
     });
-  }, [visibleKeys, reducedMotion, videoStates]);
+  }, [visibleKeys, reducedMotion, videoStates, pageVisible, carouselInView]);
 
   const setState = (key: string, state: VideoState) => {
     setVideoStates((prev) => (prev[key] === state ? prev : { ...prev, [key]: state }));
   };
 
-  const togglePlay = async (key: string, idx: number) => {
+  const togglePlay = async (key: string, idx: number, src: string) => {
     const v = videoRefs.current[idx];
     if (!v) return;
+    if (!loadedKeys[key]) {
+      setLoadedKeys((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+      if (!v.src) {
+        v.src = src;
+        v.load();
+      }
+    }
     if (!v.paused) {
       manualPauseRef.current[key] = true;
       v.pause();
@@ -177,12 +217,12 @@ export function SampleReelsCarousel() {
                     <video
                       ref={(el) => { videoRefs.current[idx] = el; }}
                       className={styles.sampleSlideVideo}
-                      src={sample.src}
-                      poster={sample.poster}
+                      src={loadedKeys[key] ? sample.src : undefined}
+                      poster={sample.poster || undefined}
                       muted
                       loop
                       playsInline
-                      preload="metadata"
+                      preload={loadedKeys[key] ? "metadata" : "none"}
                       onPlay={() => setState(key, "playing")}
                       onPause={() => setState(key, "paused")}
                     />
@@ -192,7 +232,7 @@ export function SampleReelsCarousel() {
                       aria-label={`${isPlaying ? "Pause" : "Play"} ${sample.label} sample`}
                       aria-hidden={copy === 1 ? "true" : undefined}
                       tabIndex={copy === 1 ? -1 : 0}
-                      onClick={() => togglePlay(key, idx)}
+                      onClick={() => togglePlay(key, idx, sample.src)}
                     >
                       {isPlaying ? <Pause size={20} /> : <Play size={20} fill="currentColor" />}
                     </button>

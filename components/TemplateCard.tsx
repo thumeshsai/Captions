@@ -99,6 +99,9 @@ function Preview({ preset, mode }: { preset: CaptionStylePreset; mode: Transcrib
       </span>
     </span>;
   }
+  if (id === "telugu-serif") {
+    return <span className={styles.sample}><span style={common({ fontFamily: "var(--font-noto-serif-telugu), var(--font-noto-telugu), serif" })}>{a} </span><span style={common({ color: preset.activeTextColor ?? preset.highlightColor ?? "#FFD166", fontFamily: "var(--font-noto-serif-telugu), var(--font-noto-telugu), serif" })}>{b}</span></span>;
+  }
   // cinema-line (placeholder design)
   return <span className={styles.sample} style={{ letterSpacing: "0.18em", fontWeight: 400, textShadow: "0 2px 10px rgba(0,0,0,0.45)" }}><span style={common({ fontWeight: 400 })}>{a} {b}</span></span>;
 }

@@ -36,7 +36,7 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     description: "Telugu script",
     durationSec: 30,
     video: "/samples/Native.mp4",
-    poster: "/samples/Native.png",
+    poster: "",
     captions: "/samples/captions/native.json",
   },
   {
@@ -47,7 +47,7 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     description: "Tenglish letters",
     durationSec: 30,
     video: "/samples/Roman.mp4",
-    poster: "/samples/Roman.png",
+    poster: "",
     captions: "/samples/captions/roman.json",
   },
   {
@@ -58,7 +58,7 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     description: "Telugu + English",
     durationSec: 30,
     video: "/samples/Mixed.mp4",
-    poster: "/samples/Mixed.png",
+    poster: "",
     captions: "/samples/captions/mixed.json",
   },
   {
@@ -69,7 +69,7 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     description: "Translated captions",
     durationSec: 30,
     video: "/samples/English.mp4",
-    poster: "/samples/English.png",
+    poster: "",
     captions: "/samples/captions/english.json",
   },
 ];

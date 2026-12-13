@@ -1,6 +1,5 @@
 import { DashboardHome } from "@/components/dashboard/DashboardHome";
 import { ProjectsPage } from "@/components/dashboard/ProjectsPage";
-import { SamplesPage } from "@/components/dashboard/SamplesPage";
 import { SampleReelsCarousel } from "@/components/dashboard/SampleReelsCarousel";
 import styles from "@/components/dashboard/Dashboard.module.css";
 
