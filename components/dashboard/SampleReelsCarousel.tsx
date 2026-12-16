@@ -1,23 +1,22 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowUpRight, Pause, Play } from "lucide-react";
-import { SAMPLE_PROJECTS } from "@/lib/samples/manifest";
-import { writeActiveProject } from "@/lib/projects/storage";
+import { Pause, Play } from "lucide-react";
 import styles from "./Dashboard.module.css";
 
 const SAMPLE_VIDEOS = [
-  { id: "sample-native", src: "/samples/Native.mp4", poster: "", label: "Native" },
-  { id: "sample-roman", src: "/samples/Roman.mp4", poster: "", label: "Roman" },
-  { id: "sample-mixed", src: "/samples/Mixed.mp4", poster: "", label: "Mixed" },
-  { id: "sample-english", src: "/samples/English.mp4", poster: "", label: "English" },
+  { id: "sample-native", src: "/samples/Native.mp4", poster: "",},
+  { id: "sample-roman", src: "/samples/Roman.mp4", poster: "",},
+   { id:"sample-Telugu", src: "/samples/Telugu.mp4",poster: "",},
+  { id: "sample-mixed", src: "/samples/Mixed.mp4", poster: "", },
+  { id: "sample-english", src: "/samples/English.mp4", poster: "", },
+  { id: "native" , src: "/samples/Native-CaptionStudio.mp4",},
+ 
 ];
 
 type VideoState = "playing" | "paused";
 
 export function SampleReelsCarousel() {
-  const router = useRouter();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const setRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -169,24 +168,6 @@ export function SampleReelsCarousel() {
     }
   };
 
-  const openSampleInEditor = (sampleId: string) => {
-    const sample = SAMPLE_PROJECTS.find((s) => s.id === sampleId);
-    if (!sample) return;
-    const now = new Date().toISOString();
-    writeActiveProject({
-      projectId: `sample-${sample.id}`,
-      projectType: "sample",
-      name: sample.title,
-      createdAt: now,
-      updatedAt: now,
-      sampleId: sample.id,
-      fileName: `${sample.title}.mp4`,
-      mediaKind: "video",
-      durationSec: sample.durationSec,
-    });
-    router.push("/editor");
-  };
-
   return (
     <section className={styles.carouselSection} aria-label="Sample reels" aria-labelledby="sample-reels-heading">
       <h2 id="sample-reels-heading" className={styles.sampleReelsHeading}>Sample Reels</h2>
@@ -226,27 +207,17 @@ export function SampleReelsCarousel() {
                       onPlay={() => setState(key, "playing")}
                       onPause={() => setState(key, "paused")}
                     />
-                    <button
+                    
+                   <button
                       type="button"
                       className={styles.samplePlayBtn}
-                      aria-label={`${isPlaying ? "Pause" : "Play"} ${sample.label} sample`}
+                      aria-label={`${isPlaying ? "Pause" : "Play"}   sample`}
                       aria-hidden={copy === 1 ? "true" : undefined}
                       tabIndex={copy === 1 ? -1 : 0}
                       onClick={() => togglePlay(key, idx, sample.src)}
                     >
                       {isPlaying ? <Pause size={20} /> : <Play size={20} fill="currentColor" />}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.sampleOpenEditorBtn}
-                      aria-label="Open this sample in the editor"
-                      aria-hidden={copy === 1 ? "true" : undefined}
-                      tabIndex={copy === 1 ? -1 : 0}
-                      onClick={(e) => { e.stopPropagation(); openSampleInEditor(sample.id); }}
-                    >
-                      <ArrowUpRight size={18} aria-hidden="true" />
-                      <span className={styles.sampleOpenEditorText}>Try in editor</span>
-                    </button>
+                    </button> 
                   </div>
                 );
               })}

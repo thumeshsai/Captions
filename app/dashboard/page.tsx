@@ -1,6 +1,7 @@
-import { DashboardHome } from "@/components/dashboard/DashboardHome";
+﻿import { DashboardHome } from "@/components/dashboard/DashboardHome";
 import { ProjectsPage } from "@/components/dashboard/ProjectsPage";
 import { SampleReelsCarousel } from "@/components/dashboard/SampleReelsCarousel";
+import { SampleEditorSection } from "@/components/dashboard/SampleEditorSection";
 import styles from "@/components/dashboard/Dashboard.module.css";
 
 export default function DashboardRoutePage() {
@@ -14,6 +15,9 @@ export default function DashboardRoutePage() {
       </section>
       <section id="sample-videos" className={styles.scrollSection} aria-label="Sample Videos">
         <SampleReelsCarousel />
+      </section>
+      <section id="sample-editor" className={styles.scrollSection} aria-label="Sample Editor">
+        <SampleEditorSection />
       </section>
     </div>
   );

@@ -1,0 +1,409 @@
+﻿"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import styles from "./Dashboard.module.css";
+
+type Lang = "te" | "tg" | "en";
+type CaptionLine = { start: number; end: number; text: string };
+
+type SampleConfig = {
+  id: string;
+  video: string;
+  files: Record<Lang, string>;
+};
+
+const SAMPLE_CONFIGS: SampleConfig[] = [
+  {
+    id: "demo",
+    video: "/samples/Demo.mp4",
+    files: {
+      te: "/samples/captions/Demo.native.json",
+      tg: "/samples/captions/Demo.roman.json",
+      en: "/samples/captions/Demo.English.json",
+    },
+  },
+  {
+    id: "sample-native",
+    video: "/samples/Native.mp4",
+    files: {
+      te: "/samples/captions/native.json",
+      tg: "/samples/captions/roman.json",
+      en: "/samples/captions/english.json",
+    },
+  },
+  {
+    id: "sample-roman",
+    video: "/samples/Roman.mp4",
+    files: {
+      te: "/samples/captions/native.json",
+      tg: "/samples/captions/roman.json",
+      en: "/samples/captions/english.json",
+    },
+  },
+  {
+    id: "sample-mixed",
+    video: "/samples/Mixed.mp4",
+    files: {
+      te: "/samples/captions/native.json",
+      tg: "/samples/captions/roman.json",
+      en: "/samples/captions/english.json",
+    },
+  },
+  {
+    id: "sample-english",
+    video: "/samples/English.mp4",
+    files: {
+      te: "/samples/captions/native.json",
+      tg: "/samples/captions/roman.json",
+      en: "/samples/captions/english.json",
+    },
+  },
+];
+
+const LANGS: { id: Lang; label: string; name: string }[] = [
+  { id: "te", label: "తెలుగు", name: "Telugu" },
+  { id: "tg", label: "Tenglish", name: "Tenglish" },
+  { id: "en", label: "English", name: "English" },
+];
+
+const ROW_STEP = 78; // 72px row + 6px gap
+
+function normalizeToLines(data: unknown): CaptionLine[] | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  const languages = d.languages;
+  if (languages && typeof languages === "object") return null;
+  const cuesRaw = Array.isArray(d.cues) ? d.cues : null;
+  if (cuesRaw) {
+    const lines: CaptionLine[] = cuesRaw.map((c) => {
+      if (!c || typeof c !== "object") return null;
+      const r = c as Record<string, unknown>;
+      const start = Number(r.start ?? 0);
+      const end = Number(r.end ?? start);
+      const text = typeof r.text === "string" ? r.text : "";
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !text.trim()) return null;
+      return { start, end, text };
+    }).filter((x): x is CaptionLine => !!x);
+    if (lines.length > 0) return lines;
+  }
+  return null;
+}
+
+function extractLangFromNewSchema(data: unknown, lang: Lang): CaptionLine[] | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  const languages = d.languages;
+  if (!languages || typeof languages !== "object") return null;
+  const arr = (languages as Record<string, unknown>)[lang];
+  if (!Array.isArray(arr)) return null;
+  const lines = arr.map((x) => {
+    if (!x || typeof x !== "object") return null;
+    const r = x as Record<string, unknown>;
+    const start = Number(r.start);
+    const end = Number(r.end);
+    const text = typeof r.text === "string" ? r.text : "";
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    return { start, end, text };
+  }).filter((x): x is CaptionLine => !!x);
+  return lines.length > 0 ? lines : null;
+}
+
+type SampleEditorSectionProps = { selectedSampleId?: string };
+
+export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [lang, setLang] = useState<Lang>("te");
+  const [byLang, setByLang] = useState<Partial<Record<Lang, CaptionLine[]>>>({});
+  const [missing, setMissing] = useState<string[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [timeSec, setTimeSec] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+  const hideControlsTimer = useRef<number | null>(null);
+  const textBtnRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const [truncated, setTruncated] = useState<Record<number, boolean>>({});
+
+  const sample = useMemo(() => {
+    if (selectedSampleId) return SAMPLE_CONFIGS.find((s) => s.id === selectedSampleId) ?? SAMPLE_CONFIGS[0];
+    return SAMPLE_CONFIGS[0];
+  }, [selectedSampleId]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduceMotion(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const missingFiles: string[] = [];
+      const next: Partial<Record<Lang, CaptionLine[]>> = {};
+      // Try single-file schema
+      const singleFile = `/samples/captions/${sample.id}.editor.json`;
+      try {
+        const res = await fetch(singleFile, { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as unknown;
+          (["te", "tg", "en"] as Lang[]).forEach((l) => {
+            const lines = extractLangFromNewSchema(data, l);
+            if (lines) next[l] = lines;
+          });
+        }
+      } catch { /* fallback */ }
+
+      await Promise.all((["te", "tg", "en"] as Lang[]).map(async (l) => {
+        if (next[l]) return;
+        const file = sample.files[l];
+        try {
+          const res = await fetch(file, { cache: "no-store" });
+          if (!res.ok) { missingFiles.push(file); return; }
+          const data = (await res.json()) as unknown;
+          const lines = normalizeToLines(data);
+          if (!lines) { missingFiles.push(file); return; }
+          next[l] = lines;
+        } catch { missingFiles.push(file); }
+      }));
+
+      if (cancelled) return;
+      setByLang(next);
+      const actuallyMissing = missingFiles.filter((f) => !Object.values(next).length ? true : !((f.endsWith(".native.json") && next.te) || (f.endsWith(".roman.json") && next.tg) || (f.endsWith(".English.json") && next.en) || (f.endsWith(".english.json") && next.en)));
+      setMissing(actuallyMissing);
+      setLoadError(!next.te && !next.tg && !next.en ? "Captions couldn't load. Check that the sample caption files are available, then refresh." : null);
+      setEditingIndex(null);
+    })();
+    return () => { cancelled = true; };
+  }, [sample]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const onTime = () => setTimeSec(v.currentTime);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => { setPlaying(false); setShowControls(true); };
+    v.addEventListener("timeupdate", onTime);
+    v.addEventListener("play", onPlay);
+    v.addEventListener("pause", onPause);
+    return () => {
+      v.removeEventListener("timeupdate", onTime);
+      v.removeEventListener("play", onPlay);
+      v.removeEventListener("pause", onPause);
+    };
+  }, []);
+
+  const revealControls = () => {
+    setShowControls(true);
+    if (hideControlsTimer.current) window.clearTimeout(hideControlsTimer.current);
+    const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    if (coarse) return;
+    hideControlsTimer.current = window.setTimeout(() => { if (videoRef.current && !videoRef.current.paused) setShowControls(false); }, 1500);
+  };
+  useEffect(() => () => { if (hideControlsTimer.current) window.clearTimeout(hideControlsTimer.current); }, []);
+
+  const lines = byLang[lang] ?? byLang.te ?? byLang.tg ?? byLang.en ?? [];
+  const activeIndex = useMemo(() => {
+    const idx = lines.findIndex((l) => timeSec >= l.start && timeSec < l.end);
+    if (idx >= 0) return idx;
+    let last = -1;
+    for (let i = 0; i < lines.length; i++) { if (timeSec >= lines[i].start) last = i; }
+    return last;
+  }, [lines, timeSec]);
+  // Keep preview and row window consistent during gaps: use last-started line.
+  const activeLine = activeIndex >= 0 ? lines[activeIndex] : null;
+  const activeLang = LANGS.find((l) => l.id === lang) ?? LANGS[0];
+
+  const windowStart = useMemo(() => {
+    if (lines.length <= 3) return 0;
+    if (activeIndex <= 0) return 0;
+    if (activeIndex >= lines.length - 1) return Math.max(0, lines.length - 3);
+    return Math.min(Math.max(0, activeIndex - 1), lines.length - 3);
+  }, [activeIndex, lines.length]);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      const next: Record<number, boolean> = {};
+      for (const [k, el] of Object.entries(textBtnRefs.current)) {
+        if (!el) continue;
+        const idx = Number(k);
+        next[idx] = el.scrollHeight - el.clientHeight > 2 || el.scrollWidth - el.clientWidth > 2;
+      }
+      setTruncated((prev) => {
+        const keys = Object.keys(next);
+        const prevKeys = Object.keys(prev);
+        if (keys.length === prevKeys.length && keys.every((key) => prev[Number(key)] === next[Number(key)])) return prev;
+        return next;
+      });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [lines, lang, windowStart, activeIndex]);
+
+  const seekToLine = (line: CaptionLine) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = line.start;
+    void v.play().catch(() => {});
+  };
+
+  const focusTextButton = (index: number) => {
+    window.requestAnimationFrame(() => { textBtnRefs.current[index]?.focus(); });
+  };
+
+  const commitEdit = (index: number) => {
+    setByLang((prev) => {
+      const arr = prev[lang];
+      if (!arr) return prev;
+      const nextArr = arr.map((l, i) => (i === index ? { ...l, text: draftText } : l));
+      return { ...prev, [lang]: nextArr };
+    });
+    setEditingIndex(null);
+    focusTextButton(index);
+  };
+
+  const cancelEdit = (index: number) => {
+    setEditingIndex(null);
+    focusTextButton(index);
+  };
+
+  const scrollToUpload = () => {
+    document.getElementById("dashboard-home")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const togglePlay = async () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) { try { await v.play(); revealControls(); } catch { /* ignore */ } } else { v.pause(); }
+  };
+
+  return (
+    <div className={styles.sampleEditorSection}>
+      <div className={styles.sampleEditorGrid}>
+        <div className={styles.sampleEditorPreviewCol}>
+          <div className={`${styles.sampleSlide} ${styles.sampleEditorFrame}`} data-paused={!playing ? "true" : "false"} data-showcontrols={showControls ? "true" : "false"} onPointerDown={revealControls}>
+            <video
+              ref={videoRef}
+              className={styles.sampleSlideVideo}
+              src={sample.video}
+              playsInline
+              muted={muted}
+              loop
+              autoPlay
+              preload="metadata"
+              onClick={() => { void togglePlay(); }}
+              onError={() => setLoadError(`Video couldn't load (${sample.video}). Check the file and refresh.`)}
+            />
+            <div className={styles.sampleEditorCaptionLayer}>
+              {activeLine ? (
+                <div className={styles.sampleEditorCaptionText}>
+                  <span className={styles.sampleEditorCaptionInner}>{activeLine.text}</span>
+                </div>
+              ) : null}
+            </div>
+            <button type="button" className={`${styles.samplePlayBtn} ${styles.sampleEditorPlayBtn}`} aria-label={playing ? "Pause sample video" : "Play sample video"} onClick={(e) => { e.stopPropagation(); void togglePlay(); }}>
+              {playing ? <Pause size={20} /> : <Play size={20} fill="currentColor" />}
+            </button>
+            <button type="button" className={styles.sampleEditorMuteBtn} aria-label={muted ? "Unmute sample video" : "Mute sample video"} onClick={(e) => { e.stopPropagation(); setMuted((m) => !m); }}>
+              {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.sampleEditorControls}>
+          <h2 className={styles.sampleEditorHeading}>Try the sample</h2>
+
+          <div className={styles.sampleEditorLangRow} role="radiogroup" aria-label="Caption language">
+            {LANGS.map((l) => (
+              <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} className={`${styles.sampleEditorLangBtn} ${lang === l.id ? styles.sampleEditorLangBtnActive : ""}`} onClick={() => setLang(l.id)}>
+                {l.label}
+              </button>
+            ))}
+          </div>
+
+          <p className={styles.sampleEditorShowing}>
+            Showing: <span className={styles.sampleEditorShowingLang}>{activeLang.name}</span>
+          </p>
+
+          {missing.length > 0 ? <div className={styles.sampleEditorMissing} role="status">Some caption files couldn’t load ({missing.length}). The available languages are still shown.</div> : null}
+          {loadError ? <p className={styles.sampleEditorMissing} role="alert">{loadError}</p> : null}
+
+          <div className={styles.sampleEditorLines} aria-label="Caption lines">
+            <p className={styles.sampleEditorEditHint}>Double-click text to edit. Enter saves, Esc cancels.</p>
+            {lines.length === 0 ? (
+              <div className={styles.sampleEditorLine}><p className={styles.sampleEditorMuted}>No captions loaded (placeholder).</p></div>
+            ) : (
+              <div className={styles.sampleEditorLinesViewport}>
+                <div
+                  className={`${styles.sampleEditorLinesTrack} ${reduceMotion ? styles.sampleEditorLinesTrackNoMotion : ""}`}
+                  style={{ transform: `translateY(-${windowStart * ROW_STEP}px)` }}
+                >
+                  {lines.map((line, index) => {
+                    const isCurrent = index === activeIndex;
+                    return (
+                      <div
+                        key={`${lang}-${index}-${line.start}`}
+                        className={`${styles.sampleEditorLine} ${isCurrent ? styles.sampleEditorLineCurrent : styles.sampleEditorLineDimmed}`}
+                        onClick={() => seekToLine(line)}
+                      >
+                        <button
+                          type="button"
+                          className={styles.sampleEditorTimeBtn}
+                          onClick={() => seekToLine(line)}
+                          aria-label={`Seek to ${line.start.toFixed(1)} seconds, caption line ${index + 1}`}
+                        >
+                          <span className={styles.sampleEditorTimeText}>{line.start.toFixed(1)} – {line.end.toFixed(1)}s</span>
+                        </button>
+                        <div className={styles.sampleEditorTextWrap}>
+                          {editingIndex === index ? (
+                            <input
+                              className={styles.sampleEditorTextEdit}
+                              value={draftText}
+                              autoFocus
+                              onChange={(e) => setDraftText(e.target.value)}
+                              onBlur={() => commitEdit(index)}
+                              onKeyDown={(e) => {
+                            if (e.key === "Enter") { e.preventDefault(); commitEdit(index); }
+                            if (e.key === "Escape") { e.preventDefault(); cancelEdit(index); }
+                          }}
+                              onClick={(e) => e.stopPropagation()}
+                              onDoubleClick={(e) => e.stopPropagation()}
+                              aria-label={`Edit caption line ${index + 1}`}
+                            />
+                          ) : (
+                            <button
+                              ref={(el) => { textBtnRefs.current[index] = el; }}
+                              type="button"
+                              className={`${styles.sampleEditorTextBtn} ${truncated[index] ? styles.sampleEditorTextBtnTruncated : ""}`}
+                              onDoubleClick={(e) => { e.stopPropagation(); setEditingIndex(index); setDraftText(line.text); }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); e.stopPropagation(); setEditingIndex(index); setDraftText(line.text); }
+                              }}
+                              onClick={(e) => { e.stopPropagation(); setEditingIndex(index); setDraftText(line.text); }}
+                              aria-label={`Edit caption text: ${line.text}`}
+                              title={truncated[index] ? "Caption is longer than two lines. Double-click or press Enter/F2 to edit full text." : "Double-click or press Enter/F2 to edit"}
+                            >
+                              {line.text || <span className={styles.sampleEditorMuted}>Empty</span>}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <button type="button" className={styles.sampleEditorUseOwnBtn} onClick={scrollToUpload}>Use my own reel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
