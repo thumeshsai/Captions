@@ -29,6 +29,17 @@ export type SampleCardManifest = {
  */
 export const SAMPLE_CARDS: SampleCardManifest[] = [
   {
+    id: "demo",
+    mode: "transcribe",
+    languageCode: "te-IN",
+    title: "Demo",
+    description: "Demo sample reel",
+    durationSec: 43,
+    video: "/samples/Demo.mp4",
+    poster: "",
+    captions: "/samples/captions/Demo.native.json",
+  },
+  {
     id: "sample-native",
     mode: "transcribe",
     languageCode: "te-IN",

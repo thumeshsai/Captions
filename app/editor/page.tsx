@@ -284,6 +284,10 @@ function StudioApp() {
   const prevWordsPerLine = useRef<WordsPerLine>(initialSession?.wordsPerLine ?? 3);
 
   const cues = history.present;
+  const cuesRef = useRef(cues);
+  cuesRef.current = cues;
+  const captionSettingsRef = useRef(captionSettings);
+  captionSettingsRef.current = captionSettings;
   const styleCacheRef = useRef<StyleCache>((initialSession?.styleCache as StyleCache | undefined) ?? {});
   const [styleCacheKeys, setStyleCacheKeys] = useState<string[]>(() => Object.keys((initialSession?.styleCache as StyleCache | undefined) ?? {}));
   const syncStyleCacheKeys = useCallback(() => {
@@ -546,6 +550,26 @@ function StudioApp() {
               lastExportedFileName: draft.lastExportedFileName,
               hasUnexportedChanges: draft.hasUnexportedChanges ?? false,
             });
+            if ((draft.exportStatus ?? "none") === "exported") {
+              exportedFingerprintRef.current = JSON.stringify({
+                projectId: handoff.projectId ?? "legacy-local",
+                name: draft.name || handoff.name || sample.title,
+                languageCode: draft.languageCode,
+                mode: draft.mode,
+                wordsPerLine: draft.wordsPerLine,
+                keyterms: draft.keyterms || "",
+                addBom: Boolean(draft.addBom),
+                captionSettings: draft.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
+                cues: Array.isArray(draft.cues) ? draft.cues : [],
+                transcriptItems: Array.isArray(draft.transcriptItems) ? draft.transcriptItems : [],
+                transcriptMeta: draft.transcriptMeta ?? null,
+                styleCache: (draft.styleCache ?? {}) as StyleCache,
+                waveformPeaks: Array.isArray(draft.waveformPeaks) ? draft.waveformPeaks : [],
+                fileName: draft.fileName,
+                durationSec: draft.durationSec,
+                thumbnailDataUrl: draft.thumbnailDataUrl,
+              });
+            }
             if (draft.lastSavedAt) {
               setLastSavedAt(draft.lastSavedAt);
               setSaveStatus("saved");
@@ -577,7 +601,10 @@ function StudioApp() {
 
           // No local draft yet: load captions from the static sample manifest.
           try {
-            const res = await fetch(sample.captions, { cache: "force-cache" });
+            const captionsFile = handoff.sampleCaptionsFile || sample.captions;
+            const selectedMode = handoff.sampleMode || sample.mode;
+            const selectedLanguageCode = handoff.sampleLanguageCode || sample.languageCode;
+            const res = await fetch(captionsFile, { cache: "force-cache" });
             if (!res.ok) throw new Error(`Could not load sample captions (${res.status}).`);
             const data = (await res.json()) as { items?: TranscriptItem[]; cues?: Cue[]; wordsPerLine?: WordsPerLine };
             const items = Array.isArray(data.items) ? data.items : [];
@@ -585,18 +612,18 @@ function StudioApp() {
             const wpl = (data.wordsPerLine === 1 || data.wordsPerLine === 2 || data.wordsPerLine === 3 ? data.wordsPerLine : 3) as WordsPerLine;
             const fallbackName = `${sample.id}.mp4`;
             const sampleFile = new File([], fallbackName, { type: "video/mp4" });
-            setProjectName(sample.title);
+            setProjectName(handoff.name || sample.title);
             setSelection({ file: sampleFile, url: sample.video, durationSec: sample.durationSec, kind: "video" });
-            setLanguageCode(sample.languageCode);
-            setMode(sample.mode);
-            const key = styleCacheKey(fallbackName, sample.languageCode, sample.mode);
+            setLanguageCode(selectedLanguageCode);
+            setMode(selectedMode);
+            const key = styleCacheKey(fallbackName, selectedLanguageCode, selectedMode);
             const nextCache: StyleCache = { [key]: { items, cues: cuesData, wordsPerLine: wpl } };
             styleCacheRef.current = nextCache;
             syncStyleCacheKeys();
             lastItemsRef.current = items;
             setWordsPerLine(wpl);
             prevWordsPerLine.current = wpl;
-            setTranscriptMeta({ fileName: fallbackName, mode: sample.mode, languageCode: sample.languageCode });
+            setTranscriptMeta({ fileName: fallbackName, mode: selectedMode, languageCode: selectedLanguageCode });
             setHistory({ past: [], present: cuesData, future: [] });
             setPhase("done");
             setError(null);
@@ -634,6 +661,26 @@ function StudioApp() {
             lastExportedFileName: draft.lastExportedFileName,
             hasUnexportedChanges: draft.hasUnexportedChanges ?? false,
           });
+          if ((draft.exportStatus ?? "none") === "exported") {
+            exportedFingerprintRef.current = JSON.stringify({
+              projectId: handoff?.projectId ?? "legacy-local",
+              name: draft.name || handoff?.name || "Untitled project",
+              languageCode: draft.languageCode,
+              mode: draft.mode,
+              wordsPerLine: draft.wordsPerLine,
+              keyterms: draft.keyterms || "",
+              addBom: Boolean(draft.addBom),
+              captionSettings: draft.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
+              cues: Array.isArray(draft.cues) ? draft.cues : [],
+              transcriptItems: Array.isArray(draft.transcriptItems) ? draft.transcriptItems : [],
+              transcriptMeta: draft.transcriptMeta ?? null,
+              styleCache: (draft.styleCache ?? {}) as StyleCache,
+              waveformPeaks: Array.isArray(draft.waveformPeaks) ? draft.waveformPeaks : [],
+              fileName: draft.fileName,
+              durationSec: draft.durationSec,
+              thumbnailDataUrl: draft.thumbnailDataUrl,
+            });
+          }
           if (draft.lastSavedAt) {
             setLastSavedAt(draft.lastSavedAt);
             setSaveStatus("saved");
@@ -1247,11 +1294,18 @@ function StudioApp() {
     return resolved || CAPTION_FONT_STACK[font];
   }, []);
 
+  const getEffectiveCues = useCallback(() => {
+    const base = cuesRef.current;
+    if (!editingCueId) return base;
+    const text = editingDraftRef.current;
+    return base.map((cue) => (cue.id === editingCueId ? { ...cue, text } : cue));
+  }, [editingCueId]);
+
   const handleExport = useCallback(
     (format: "srt") => {
-      downloadCueFile(cues, format, addBom, selection?.file.name);
+      downloadCueFile(getEffectiveCues(), format, addBom, selection?.file.name);
     },
-    [cues, addBom, selection],
+    [getEffectiveCues, addBom, selection],
   );
 
   const handleCopy = useCallback(async () => {
@@ -1270,16 +1324,25 @@ function StudioApp() {
     if (!selection || selection.kind !== "video") return;
     const media = mediaRef.current;
     if (!(media instanceof HTMLVideoElement)) return;
+    const exportCues = getEffectiveCues();
+    const exportCaptionSettings = captionSettingsRef.current;
+    // Commit any in-progress text edit so editor state matches the exported result.
+    if (editingCueId) {
+      handleEdit(editingCueId, { text: editingDraftRef.current });
+      setEditingCueId(null);
+      setEditingDraft("");
+      editingDraftRef.current = "";
+    }
     const controller = new AbortController();
     exportAbortRef.current = controller;
     setIsExportingVideo(true);
     setExportProgress(0);
     setError(null);
     try {
-      const resolvedFontFamily = resolveCaptionFontFamily(captionSettings.font);
-      const sampleText = cues.map((c) => c.text).join(" ").slice(0, 200) || "Sample Telugu हिंदी English";
-      const preset = getCaptionStylePreset(captionSettings.captionStyle);
-      const fontPx = Math.max(10, Math.round(captionSettings.fontSize * 0.0022 * (media.videoWidth || 1280)));
+      const resolvedFontFamily = resolveCaptionFontFamily(exportCaptionSettings.font);
+      const sampleText = exportCues.map((c) => c.text).join(" ").slice(0, 200) || "Sample Telugu English";
+      const preset = getCaptionStylePreset(exportCaptionSettings.captionStyle);
+      const fontPx = Math.max(10, Math.round(exportCaptionSettings.fontSize * 0.0022 * (media.videoWidth || 1280)));
       const weight = preset.weight ?? 700;
       if (typeof document !== "undefined" && "fonts" in document) {
         const fontLoads: Promise<unknown>[] = [
@@ -1288,7 +1351,7 @@ function StudioApp() {
           document.fonts.load(`400 ${fontPx}px ${resolvedFontFamily}`, sampleText),
         ];
         // Tight Grotesk export must wait for Space Grotesk and an Indic-capable font before drawing.
-        if (captionSettings.captionStyle === "tight-grotesk" || captionSettings.font === "spaceGrotesk") {
+        if (exportCaptionSettings.captionStyle === "tight-grotesk" || exportCaptionSettings.font === "spaceGrotesk") {
           fontLoads.push(document.fonts.load("600 48px 'Space Grotesk'", sampleText));
           fontLoads.push(document.fonts.load("600 48px 'Hind Guntur'", sampleText));
           fontLoads.push(document.fonts.load("400 48px 'Noto Sans Telugu'", sampleText));
@@ -1297,13 +1360,13 @@ function StudioApp() {
         // Best-effort font preload: some mobile browsers reject font.load() even when fonts render fine.
         // Continue with export and let canvas fall back if needed.
       }
-      await downloadVideoWithCaptions(media, cues, selection.file.name, {
-        fontSize: captionSettings.fontSize,
-        box: captionSettings.box,
-        captionStyle: captionSettings.captionStyle,
-        highlightColor: captionSettings.highlightColor,
-        wordHighlight: captionSettings.wordHighlight,
-        animation: captionSettings.animation,
+      await downloadVideoWithCaptions(media, exportCues, selection.file.name, {
+        fontSize: exportCaptionSettings.fontSize,
+        box: exportCaptionSettings.box,
+        captionStyle: exportCaptionSettings.captionStyle,
+        highlightColor: exportCaptionSettings.highlightColor,
+        wordHighlight: exportCaptionSettings.wordHighlight,
+        animation: exportCaptionSettings.animation,
         fontFamily: resolvedFontFamily,
         onProgress: (p) => setExportProgress(Math.round(p)),
         signal: controller.signal,
@@ -1317,8 +1380,8 @@ function StudioApp() {
         wordsPerLine,
         keyterms,
         addBom,
-        captionSettings,
-        cues,
+        captionSettings: exportCaptionSettings,
+        cues: exportCues,
         transcriptItems: lastItemsRef.current,
         transcriptMeta,
         styleCache: styleCacheRef.current,
@@ -1341,7 +1404,7 @@ function StudioApp() {
       setIsExportingVideo(false);
       setExportProgress(0);
     }
-  }, [selection, cues, captionSettings, resolveCaptionFontFamily, project, projectName, languageCode, mode, wordsPerLine, keyterms, addBom, transcriptMeta, waveformPeaks]);
+  }, [selection, getEffectiveCues, editingCueId, handleEdit, resolveCaptionFontFamily, project, projectName, languageCode, mode, wordsPerLine, keyterms, addBom, transcriptMeta, waveformPeaks]);
 
   const activeStyleNote = OUTPUT_STYLES.find((style) => style.value === mode)?.note ?? "";
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
@@ -1411,9 +1474,15 @@ function StudioApp() {
 
 
 
+
   const handleDownloadSampleJson = useCallback(() => {
-    if (!cues.length) return;
-    const payload = { items: lastItemsRef.current, cues, wordsPerLine };
+    const latestCues = getEffectiveCues();
+    if (!latestCues.length) return;
+    const payload = {
+      items: latestCues.map((cue) => ({ text: cue.text, start: cue.start, end: cue.end })),
+      cues: latestCues,
+      wordsPerLine,
+    };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1421,7 +1490,7 @@ function StudioApp() {
     a.download = `${(selection?.file.name.replace(/\.[^.]+$/, "") || "sample")}-captions.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [cues, wordsPerLine, selection]);
+  }, [getEffectiveCues, wordsPerLine, selection]);
 
   const topBar = (
     <>

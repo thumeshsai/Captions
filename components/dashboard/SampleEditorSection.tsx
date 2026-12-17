@@ -1,16 +1,19 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { writeActiveProject } from "@/lib/projects/storage";
+import type { ProjectHandoff } from "@/lib/projects/types";
 import styles from "./Dashboard.module.css";
 
-type Lang = "te" | "tg" | "en";
+type Lang = "te" | "tg" | "en" | "mixed";
 type CaptionLine = { start: number; end: number; text: string };
 
 type SampleConfig = {
   id: string;
   video: string;
-  files: Record<Lang, string>;
+  files: Partial<Record<Lang, string>>;
 };
 
 const SAMPLE_CONFIGS: SampleConfig[] = [
@@ -19,52 +22,18 @@ const SAMPLE_CONFIGS: SampleConfig[] = [
     video: "/samples/Demo.mp4",
     files: {
       te: "/samples/captions/Demo.native.json",
-      tg: "/samples/captions/Demo.roman.json",
       en: "/samples/captions/Demo.English.json",
-    },
-  },
-  {
-    id: "sample-native",
-    video: "/samples/Native.mp4",
-    files: {
-      te: "/samples/captions/native.json",
-      tg: "/samples/captions/roman.json",
-      en: "/samples/captions/english.json",
-    },
-  },
-  {
-    id: "sample-roman",
-    video: "/samples/Roman.mp4",
-    files: {
-      te: "/samples/captions/native.json",
-      tg: "/samples/captions/roman.json",
-      en: "/samples/captions/english.json",
-    },
-  },
-  {
-    id: "sample-mixed",
-    video: "/samples/Mixed.mp4",
-    files: {
-      te: "/samples/captions/native.json",
-      tg: "/samples/captions/roman.json",
-      en: "/samples/captions/english.json",
-    },
-  },
-  {
-    id: "sample-english",
-    video: "/samples/English.mp4",
-    files: {
-      te: "/samples/captions/native.json",
-      tg: "/samples/captions/roman.json",
-      en: "/samples/captions/english.json",
+      tg: "/samples/captions/Demo.roman.json",
+      mixed: "/samples/captions/Demo.mixed.json",
     },
   },
 ];
 
 const LANGS: { id: Lang; label: string; name: string }[] = [
-  { id: "te", label: "తెలుగు", name: "Telugu" },
-  { id: "tg", label: "Tenglish", name: "Tenglish" },
+  { id: "te", label: "Native Telugu", name: "Native Telugu" },
   { id: "en", label: "English", name: "English" },
+  { id: "tg", label: "Tenglish (Roman)", name: "Tenglish (Roman)" },
+  { id: "mixed", label: "Mixed", name: "Mixed Telugu + English" },
 ];
 
 const ROW_STEP = 78; // 72px row + 6px gap
@@ -112,12 +81,15 @@ function extractLangFromNewSchema(data: unknown, lang: Lang): CaptionLine[] | nu
 type SampleEditorSectionProps = { selectedSampleId?: string };
 
 export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionProps) {
+  const router = useRouter();
+  const sectionRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [lang, setLang] = useState<Lang>("te");
   const [byLang, setByLang] = useState<Partial<Record<Lang, CaptionLine[]>>>({});
   const [missing, setMissing] = useState<string[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [timeSec, setTimeSec] = useState(0);
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -142,6 +114,39 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   }, []);
 
   useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const v = videoRef.current;
+        if (entry.isIntersecting) {
+          setShouldLoadVideo(true);
+          if (v && v.getAttribute("src") && v.paused) { void v.play().catch(() => {}); }
+        } else {
+          if (v && !v.paused) v.pause();
+        }
+      },
+      { threshold: 0.01, rootMargin: "300px 0px 300px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoadVideo) return;
+    const v = videoRef.current;
+    if (!v) return;
+    if (!v.getAttribute("src")) {
+      v.src = sample.video;
+      v.load();
+    }
+    const p = v.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  }, [shouldLoadVideo, sample.video]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       const missingFiles: string[] = [];
@@ -152,16 +157,17 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
         const res = await fetch(singleFile, { cache: "no-store" });
         if (res.ok) {
           const data = (await res.json()) as unknown;
-          (["te", "tg", "en"] as Lang[]).forEach((l) => {
+          (Object.keys(sample.files) as Lang[]).forEach((l) => {
             const lines = extractLangFromNewSchema(data, l);
             if (lines) next[l] = lines;
           });
         }
       } catch { /* fallback */ }
 
-      await Promise.all((["te", "tg", "en"] as Lang[]).map(async (l) => {
+      await Promise.all((Object.keys(sample.files) as Lang[]).map(async (l) => {
         if (next[l]) return;
         const file = sample.files[l];
+        if (!file) return;
         try {
           const res = await fetch(file, { cache: "no-store" });
           if (!res.ok) { missingFiles.push(file); return; }
@@ -174,9 +180,14 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
 
       if (cancelled) return;
       setByLang(next);
-      const actuallyMissing = missingFiles.filter((f) => !Object.values(next).length ? true : !((f.endsWith(".native.json") && next.te) || (f.endsWith(".roman.json") && next.tg) || (f.endsWith(".English.json") && next.en) || (f.endsWith(".english.json") && next.en)));
+      const loadedKeys = (Object.keys(next) as Lang[]).filter((k) => (next[k]?.length ?? 0) > 0);
+      const actuallyMissing = missingFiles.filter((f) => {
+        const entry = (Object.entries(sample.files) as Array<[Lang, string | undefined]>).find(([, path]) => path === f);
+        if (!entry) return true;
+        return !next[entry[0]]?.length;
+      });
       setMissing(actuallyMissing);
-      setLoadError(!next.te && !next.tg && !next.en ? "Captions couldn't load. Check that the sample caption files are available, then refresh." : null);
+      setLoadError(loadedKeys.length === 0 ? "Captions couldn't load. Check that the sample caption files are available, then refresh." : null);
       setEditingIndex(null);
     })();
     return () => { cancelled = true; };
@@ -207,7 +218,8 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   };
   useEffect(() => () => { if (hideControlsTimer.current) window.clearTimeout(hideControlsTimer.current); }, []);
 
-  const lines = byLang[lang] ?? byLang.te ?? byLang.tg ?? byLang.en ?? [];
+  const availableLangs = LANGS.filter((l) => Boolean(sample.files[l.id]));
+  const lines = byLang[lang] ?? byLang.te ?? byLang.tg ?? byLang.en ?? byLang.mixed ?? [];
   const activeIndex = useMemo(() => {
     const idx = lines.findIndex((l) => timeSec >= l.start && timeSec < l.end);
     if (idx >= 0) return idx;
@@ -247,6 +259,11 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   const seekToLine = (line: CaptionLine) => {
     const v = videoRef.current;
     if (!v) return;
+    if (!v.getAttribute("src")) {
+      setShouldLoadVideo(true);
+      v.src = sample.video;
+      v.load();
+    }
     v.currentTime = line.start;
     void v.play().catch(() => {});
   };
@@ -271,30 +288,52 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
     focusTextButton(index);
   };
 
-  const scrollToUpload = () => {
-    document.getElementById("dashboard-home")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const openInEditor = () => {
+    const now = new Date().toISOString();
+    const selectedFile = sample.files[lang];
+    const modeByLang = { te: "transcribe", en: "translate", tg: "translit", mixed: "codemix" } as const;
+    const languageCodeByLang = { te: "te-IN", en: "en-IN", tg: "te-IN", mixed: "te-IN" } as const;
+    const handoff: ProjectHandoff = {
+      projectId: `sample-${sample.id}-${lang}`,
+      projectType: "sample",
+      sampleId: sample.id,
+      sampleCaptionsFile: selectedFile,
+      sampleMode: modeByLang[lang],
+      sampleLanguageCode: languageCodeByLang[lang],
+      name: `${sample.id === "demo" ? "Demo" : sample.id} (${LANGS.find((l) => l.id === lang)?.name ?? lang})`,
+      createdAt: now,
+      updatedAt: now,
+      fileName: sample.video.split("/").pop() || "sample.mp4",
+      mediaKind: "video",
+    };
+    writeActiveProject(handoff);
+    router.push("/editor");
   };
 
   const togglePlay = async () => {
     const v = videoRef.current;
     if (!v) return;
+    if (!v.getAttribute("src")) {
+      setShouldLoadVideo(true);
+      v.src = sample.video;
+      v.load();
+    }
     if (v.paused) { try { await v.play(); revealControls(); } catch { /* ignore */ } } else { v.pause(); }
   };
 
   return (
-    <div className={styles.sampleEditorSection}>
+    <div ref={sectionRef} className={styles.sampleEditorSection}>
       <div className={styles.sampleEditorGrid}>
         <div className={styles.sampleEditorPreviewCol}>
           <div className={`${styles.sampleSlide} ${styles.sampleEditorFrame}`} data-paused={!playing ? "true" : "false"} data-showcontrols={showControls ? "true" : "false"} onPointerDown={revealControls}>
             <video
               ref={videoRef}
               className={styles.sampleSlideVideo}
-              src={sample.video}
+              src={shouldLoadVideo ? sample.video : undefined}
               playsInline
               muted={muted}
               loop
-              autoPlay
-              preload="metadata"
+              preload={shouldLoadVideo ? "metadata" : "none"}
               onClick={() => { void togglePlay(); }}
               onError={() => setLoadError(`Video couldn't load (${sample.video}). Check the file and refresh.`)}
             />
@@ -318,7 +357,7 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
           <h2 className={styles.sampleEditorHeading}>Try the sample</h2>
 
           <div className={styles.sampleEditorLangRow} role="radiogroup" aria-label="Caption language">
-            {LANGS.map((l) => (
+            {availableLangs.map((l) => (
               <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} className={`${styles.sampleEditorLangBtn} ${lang === l.id ? styles.sampleEditorLangBtnActive : ""}`} onClick={() => setLang(l.id)}>
                 {l.label}
               </button>
@@ -400,7 +439,7 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
           </div>
 
           <div>
-            <button type="button" className={styles.sampleEditorUseOwnBtn} onClick={scrollToUpload}>Use my own reel</button>
+            <button type="button" className={styles.sampleEditorUseOwnBtn} onClick={openInEditor}>Try in editor</button>
           </div>
         </div>
       </div>

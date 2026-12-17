@@ -17,6 +17,12 @@ export type ProjectHandoff = {
   updatedAt: string;
   /** For sample projects: id in the sample manifest. */
   sampleId?: string;
+  /** For sample projects: selected caption JSON path (overrides manifest default). */
+  sampleCaptionsFile?: string;
+  /** For sample projects: selected mode for the chosen caption file. */
+  sampleMode?: TranscribeMode;
+  /** For sample projects: selected language for the chosen caption file. */
+  sampleLanguageCode?: LanguageCode;
   /** For upload projects: original media file name. */
   fileName?: string;
   /** For upload projects: media kind. */

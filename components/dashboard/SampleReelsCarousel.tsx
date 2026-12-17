@@ -5,13 +5,12 @@ import { Pause, Play } from "lucide-react";
 import styles from "./Dashboard.module.css";
 
 const SAMPLE_VIDEOS = [
-  { id: "sample-native", src: "/samples/Native.mp4", poster: "",},
-  { id: "sample-roman", src: "/samples/Roman.mp4", poster: "",},
-   { id:"sample-Telugu", src: "/samples/Telugu.mp4",poster: "",},
-  { id: "sample-mixed", src: "/samples/Mixed.mp4", poster: "", },
-  { id: "sample-english", src: "/samples/English.mp4", poster: "", },
-  { id: "native" , src: "/samples/Native-CaptionStudio.mp4",},
- 
+  { id: "sample-native", src: "/samples/Native.mp4", poster: "" },
+  { id: "sample-roman", src: "/samples/Roman.mp4", poster: "" },
+  { id: "sample-Telugu", src: "/samples/Telugu.mp4", poster: "" },
+  { id: "sample-mixed", src: "/samples/Mixed.mp4", poster: "" },
+  { id: "sample-english", src: "/samples/English.mp4", poster: "" },
+  { id: "native", src: "/samples/Native-CaptionStudio.mp4", poster: "" },
 ];
 
 type VideoState = "playing" | "paused";
@@ -28,9 +27,9 @@ export function SampleReelsCarousel() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [videoStates, setVideoStates] = useState<Record<string, VideoState>>({});
   const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
-  const [carouselInView, setCarouselInView] = useState(true);
+  const [nearKeys, setNearKeys] = useState<Record<string, boolean>>({});
+  const [carouselInView, setCarouselInView] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
-  const [loadedKeys, setLoadedKeys] = useState<Record<string, boolean>>({});
   const manualPauseRef = useRef<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -46,7 +45,7 @@ export function SampleReelsCarousel() {
     if (!root) return;
     const io = new IntersectionObserver(
       (entries) => { if (entries[0]) setCarouselInView(entries[0].isIntersecting); },
-      { threshold: 0.05 },
+      { threshold: 0.01, rootMargin: "200px 0px 200px 0px" },
     );
     io.observe(root);
     return () => io.disconnect();
@@ -89,9 +88,11 @@ export function SampleReelsCarousel() {
     };
   }, [pausedByHover, reducedMotion, carouselInView, pageVisible]);
 
+  // Vertical+horizontal viewport-based loading: only videos actually near the browser viewport get a src.
+  // rootMargin allows the currently visible reel plus ~1 adjacent reel horizontally, and preloads when section approaches vertically.
   useEffect(() => {
-    const root = viewportRef.current;
-    if (!root) return;
+    const nodes = (viewportRef.current?.querySelectorAll<HTMLElement>("[data-key]")) ?? [];
+    if (nodes.length === 0) return;
     const obs = new IntersectionObserver(
       (entries) => {
         setVisibleKeys((prev) => {
@@ -105,20 +106,20 @@ export function SampleReelsCarousel() {
           }
           return changed ? next : prev;
         });
-        setLoadedKeys((prev) => {
+        setNearKeys((prev) => {
           let changed = false;
           const next = { ...prev };
           for (const entry of entries) {
             const key = (entry.target as HTMLElement).dataset.key;
             if (!key) continue;
-            if (entry.isIntersecting && !next[key]) { next[key] = true; changed = true; }
+            const val = entry.isIntersecting;
+            if (next[key] !== val) { next[key] = val; changed = true; }
           }
           return changed ? next : prev;
         });
       },
-      { root, threshold: [0, 0.35, 0.6], rootMargin: "120px 120px 120px 120px" },
+      { root: null, threshold: [0, 0.35, 0.6], rootMargin: "200px 220px 200px 220px" },
     );
-    const nodes = root.querySelectorAll<HTMLElement>("[data-key]");
     nodes.forEach((n) => obs.observe(n));
     return () => obs.disconnect();
   }, []);
@@ -127,17 +128,28 @@ export function SampleReelsCarousel() {
     videoRefs.current.forEach((v, idx) => {
       if (!v) return;
       const key = idx < SAMPLE_VIDEOS.length ? `a-${idx}` : `b-${idx - SAMPLE_VIDEOS.length}`;
+      const near = Boolean(nearKeys[key]);
+      if (!near && v.getAttribute("src")) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      }
       const visible = Boolean(visibleKeys[key]);
       const manuallyPaused = Boolean(manualPauseRef.current[key]);
-      const shouldPlay = visible && !manuallyPaused && !reducedMotion && pageVisible && carouselInView;
+      const shouldPlay = near && visible && !manuallyPaused && !reducedMotion && pageVisible && carouselInView;
       if (shouldPlay) {
+        if (!v.getAttribute("src")) {
+          const sample = SAMPLE_VIDEOS[idx % SAMPLE_VIDEOS.length];
+          v.src = sample.src;
+          v.load();
+        }
         const p = v.play();
         if (p && typeof p.catch === "function") p.catch(() => {});
       } else {
         v.pause();
       }
     });
-  }, [visibleKeys, reducedMotion, videoStates, pageVisible, carouselInView]);
+  }, [nearKeys, visibleKeys, reducedMotion, videoStates, pageVisible, carouselInView]);
 
   const setState = (key: string, state: VideoState) => {
     setVideoStates((prev) => (prev[key] === state ? prev : { ...prev, [key]: state }));
@@ -146,12 +158,9 @@ export function SampleReelsCarousel() {
   const togglePlay = async (key: string, idx: number, src: string) => {
     const v = videoRefs.current[idx];
     if (!v) return;
-    if (!loadedKeys[key]) {
-      setLoadedKeys((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-      if (!v.src) {
-        v.src = src;
-        v.load();
-      }
+    if (!v.src) {
+      v.src = src;
+      v.load();
     }
     if (!v.paused) {
       manualPauseRef.current[key] = true;
@@ -193,31 +202,31 @@ export function SampleReelsCarousel() {
                 const idx = copy * SAMPLE_VIDEOS.length + i;
                 const key = `${copy === 0 ? "a" : "b"}-${i}`;
                 const isPlaying = videoStates[key] === "playing";
+                const shouldLoad = Boolean(nearKeys[key]);
                 return (
                   <div className={styles.sampleSlide} key={key} data-key={key}>
                     <video
                       ref={(el) => { videoRefs.current[idx] = el; }}
                       className={styles.sampleSlideVideo}
-                      src={loadedKeys[key] ? sample.src : undefined}
+                      src={shouldLoad ? sample.src : undefined}
                       poster={sample.poster || undefined}
                       muted
                       loop
                       playsInline
-                      preload={loadedKeys[key] ? "metadata" : "none"}
+                      preload={shouldLoad ? "metadata" : "none"}
                       onPlay={() => setState(key, "playing")}
                       onPause={() => setState(key, "paused")}
                     />
-                    
-                   <button
+                    <button
                       type="button"
                       className={styles.samplePlayBtn}
-                      aria-label={`${isPlaying ? "Pause" : "Play"}   sample`}
+                      aria-label={`${isPlaying ? "Pause" : "Play"} sample`}
                       aria-hidden={copy === 1 ? "true" : undefined}
                       tabIndex={copy === 1 ? -1 : 0}
                       onClick={() => togglePlay(key, idx, sample.src)}
                     >
                       {isPlaying ? <Pause size={20} /> : <Play size={20} fill="currentColor" />}
-                    </button> 
+                    </button>
                   </div>
                 );
               })}
