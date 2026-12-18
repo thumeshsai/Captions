@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthSignedInRedirect } from "@/components/AuthSignedInRedirect";
-import styles from "../auth.module.css";
+import styles from "../../auth.module.css";
 
 function safeRedirectUrl(value: string | string[] | undefined): string {
   const raw = Array.isArray(value) ? value[0] : value;

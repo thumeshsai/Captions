@@ -1,0 +1,99 @@
+﻿.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(255, 209, 102, 0.10), transparent 60%),
+    #0c0b0a;
+  color: #fff4ec;
+}
+
+.shell {
+  width: min(100%, 460px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+  text-decoration: none;
+  font-family: var(--font-bitter), "Bitter", Georgia, serif;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fbf3e4;
+}
+
+.brandAccent {
+  color: inherit;
+  font-weight: 800;
+  padding: 0 4px;
+  background: linear-gradient(transparent 58%, rgba(246, 196, 83, 0.6) 58%);
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-manrope), "Manrope", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #fff4a5;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(30px, 5vw, 42px);
+  line-height: 1.05;
+  font-weight: 600;
+  color: #fff4ec;
+  text-align: center;
+}
+
+.sub {
+  margin: 0;
+  font-family: var(--font-manrope), "Manrope", sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 244, 236, 0.72);
+  text-align: center;
+  max-width: 34ch;
+}
+
+.clerkWrap {
+  width: 100%;
+  min-height: 360px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.footer {
+  margin: 0;
+  font-family: var(--font-manrope), "Manrope", sans-serif;
+  font-size: 13px;
+  color: rgba(255, 244, 236, 0.62);
+  text-align: center;
+}
+
+.footer a {
+  color: #ffd166;
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+.footer a:focus-visible {
+  outline: 2px solid #ffd166;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
