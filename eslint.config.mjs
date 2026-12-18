@@ -13,6 +13,9 @@ const eslintConfig = defineConfig([
     ".npm-cache/**",
     "huggingface/**",
     "next-env.d.ts",
+    ".opencode/**",
+    "backups/**",
+    ".github/modernize/**",
   ]),
 ]);
 

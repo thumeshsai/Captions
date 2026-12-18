@@ -36,7 +36,7 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     description: "Demo sample reel",
     durationSec: 43,
     video: "/samples/Demo.mp4",
-    poster: "",
+    poster: "/samples/optimized/Demo-poster.jpg",
     captions: "/samples/captions/Demo.native.json",
   },
   {
@@ -47,7 +47,7 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     description: "Telugu script",
     durationSec: 30,
     video: "/samples/Native.mp4",
-    poster: "",
+    poster: "/samples/optimized/Native-poster.jpg",
     captions: "/samples/captions/native.json",
   },
   {
@@ -60,6 +60,17 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     video: "/samples/Roman.mp4",
     poster: "",
     captions: "/samples/captions/roman.json",
+  },
+  {
+    id: "sample-telugu",
+    mode: "transcribe",
+    languageCode: "te-IN",
+    title: "Telugu",
+    description: "Telugu reel sample",
+    durationSec: 30,
+    video: "/samples/Telugu.mp4",
+    poster: "",
+    captions: "/samples/captions/native.json",
   },
   {
     id: "sample-mixed",
@@ -84,6 +95,9 @@ export const SAMPLE_CARDS: SampleCardManifest[] = [
     captions: "/samples/captions/english.json",
   },
 ];
+
+/** Carousel samples (excludes demo, which is shown in the Sample Editor). */
+export const CAROUSEL_SAMPLES = SAMPLE_CARDS.filter((s) => s.id !== "demo");
 
 /** Back-compat name used by older code paths. */
 export const SAMPLE_PROJECTS = SAMPLE_CARDS;

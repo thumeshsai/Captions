@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import { SarvamApiError } from "@/lib/sarvam/types";
-import { createRateLimiter } from "@/lib/sarvam/rateLimit";
+import { createRateLimiter } from "@/lib/security/rateLimit";
 import { transcribeChunk } from "@/lib/sarvam/client";
 import { validateTranscribeForm } from "@/lib/sarvam/validate";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// Simple in-memory per-IP limiter. In serverless/multi-instance deployments this is
-// best-effort only; production should use a shared store (Redis/KV).
+// Shared limiter when UPSTASH_REDIS_REST_URL/TOKEN are configured; in-memory fallback otherwise.
 const limiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
 function clientIp(request: Request): string {
@@ -25,19 +25,27 @@ function errorResponse(message: string, status: number, extra?: Record<string, u
 }
 
 export async function POST(request: Request) {
+  const { userId } = await auth();
+  if (!userId) {
+    return errorResponse("Authentication required.", 401, { code: "AUTH_REQUIRED" });
+  }
+
   const ip = clientIp(request);
-  const rate = limiter.check(ip);
-  if (!rate.ok) {
-    const retryAfterSec = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-    return NextResponse.json(
-      { error: "Too many transcription requests. Please wait and retry." },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": String(retryAfterSec),
+  try {
+    const rate = await limiter.check(ip);
+    if (!rate.ok) {
+      const retryAfterSec = Math.max(1, Math.ceil(rate.resetMs / 1000));
+      return NextResponse.json(
+        { error: "Too many transcription requests. Please wait and retry." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfterSec) },
         },
-      },
-    );
+      );
+    }
+  } catch (error) {
+    // Fail closed on limiter errors in production? Prefer fail-open with log to avoid blocking legit users.
+    console.error("[transcribe] rate limiter error", error);
   }
 
   let form: FormData;

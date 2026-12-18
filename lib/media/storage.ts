@@ -42,7 +42,11 @@ function openMediaDb(): Promise<IDBDatabase> {
 }
 
 function transactionError(tx: IDBTransaction): Error {
-  return tx.error instanceof Error ? tx.error : new Error("The local media storage transaction failed.");
+  const err = tx.error;
+  if (err && typeof err === "object" && "name" in err && (err as { name?: string }).name === "QuotaExceededError") {
+    return new Error("Local media storage is full. Delete old projects or free browser storage, then try again.");
+  }
+  return err instanceof Error ? err : new Error("The local media storage transaction failed.");
 }
 
 /** Save media under its project-specific key and wait for IndexedDB to commit. */

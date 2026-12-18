@@ -952,7 +952,7 @@ export function renderCaptionFrame(
             // Manual spacing fallback.
             const chars = Array.from(token);
             let cxp = x;
-            chars.forEach((ch, ci) => {
+            chars.forEach((ch) => {
               drawToken(ctx, ch, cxp, y, { fill, stroke, strokeWidth: strokeW, shadowColor, shadowBlur, shadowOffsetY, alpha });
               cxp += (ctx as CanvasRenderingContext2D).measureText(ch).width + lineLetterSpacingPx;
             });

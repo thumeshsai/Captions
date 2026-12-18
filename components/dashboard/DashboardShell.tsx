@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Show, UserButton } from "@clerk/nextjs";
 import { Film, FolderOpen, LayoutDashboard, Moon, Sun } from "lucide-react";
+import { ProjectStorageScope } from "@/components/ProjectStorageScope";
 import styles from "./Dashboard.module.css";
 
 const navItems = [
@@ -29,7 +31,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   useEffect(() => {
     const saved = window.localStorage.getItem("captionstudio-theme");
-    if (saved === "light" || saved === "dark") setTheme(saved);
+    if (saved === "light" || saved === "dark") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate theme from localStorage after mount to avoid SSR mismatch
+      setTheme(saved);
+    }
   }, []);
 
   const isDashboardPage = pathname === "/dashboard";
@@ -59,6 +64,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync active nav from route changes (external navigation)
     setActiveId(getSectionIdFromPath(pathname));
   }, [pathname]);
 
@@ -144,7 +150,34 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <header className={styles.topNav}>
           <div className={styles.navGlow} aria-hidden="true" />
           <div className={styles.topNavLeft}>
-            <span className={styles.topNavTag}>Gold &amp; Obsidian</span>
+            <div className={styles.userButtonSlot}>
+              <Show when="signed-in">
+                <UserButton
+                  appearance={{
+                    variables: {
+                      colorPrimary: "#ffd166",
+                      colorBackground: "#151412",
+                      colorText: "#fff4ec",
+                      colorTextSecondary: "rgba(255,244,236,0.72)",
+                      colorDanger: "#ff8a7a",
+                      borderRadius: "12px",
+                      fontFamily: 'var(--font-manrope), "Manrope", sans-serif',
+                    } as Record<string, string>,
+                    elements: {
+                      avatarBox: { width: "36px", height: "36px" },
+                      userButtonTrigger: { outline: "none" },
+                      userButtonPopoverCard: { border: "1px solid rgba(255,253,212,0.14)", boxShadow: "0 20px 48px rgba(0,0,0,0.32)" },
+                      userButtonPopoverActionButton: { color: "#fff4ec" },
+                      userButtonPopoverActionButtonText: { color: "#fff4ec" },
+                      userButtonPopoverFooter: { display: "none" },
+                    },
+                  }}
+                />
+              </Show>
+              <Show when="signed-out">
+                <Link href="/sign-in" className={styles.signInHeaderBtn}>Sign in</Link>
+              </Show>
+            </div>
           </div>
 
           <div className={styles.topNavCenter}>
@@ -167,7 +200,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className={`${styles.content} ${isDashboardPage ? styles.contentScrollSpy : ""}`}>
-          {children}
+          <ProjectStorageScope allowAnonymous>{children}</ProjectStorageScope>
         </main>
 
         <nav className={styles.mobileTabBar} aria-label="Primary">

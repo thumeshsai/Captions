@@ -55,7 +55,6 @@ const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75];
 
 /* The normal (non-fullscreen) frame size the caption overlay was designed for. */
 const BASE_FRAME_WIDTH = 180;
-const BASE_FRAME_HEIGHT = 320;
 
 function findActiveSubtitle(cues: SubtitleCue[], timeSec: number): SubtitleCue | null {
   for (let i = cues.length - 1; i >= 0; i--) {
@@ -80,7 +79,6 @@ export function VideoPreview({
   subtitleStyle,
   ref,
   selection,
-  onRemove: _onRemove,
   cues,
   captionSettings,
   mediaRef,

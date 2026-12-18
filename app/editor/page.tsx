@@ -1,20 +1,19 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
+import { ProjectStorageScope } from "@/components/ProjectStorageScope";
 import {
   AlertCircle,
   Captions,
   Check,
   ChevronDown,
   Clapperboard,
-  ClipboardCopy,
   FileDown,
   Loader2,
   Pencil,
   RotateCcw,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -27,7 +26,7 @@ import type { MediaSelection } from "@/lib/media/types";
 import { getMediaKind } from "@/lib/media/validate";
 import { readMediaDuration } from "@/lib/media/readMediaDuration";
 import { loadMediaSelection, saveMediaSelection } from "@/lib/media/storage";
-import { clearActiveProject, readActiveProject, readProjectDraft, saveProjectDraft, touchProject, upsertProject, writeActiveProject } from "@/lib/projects/storage";
+import { clearActiveProject, clearPendingHandoff, getProjectStorageScope, readActiveProject, readPendingHandoff, readProjectDraft, saveProjectDraft, touchProject, upsertProject, writeActiveProject } from "@/lib/projects/storage";
 import type { ProjectEditorDraft, ProjectHandoff, ProjectRecord, ProjectType } from "@/lib/projects/types";
 import { SAMPLE_PROJECTS } from "@/lib/samples/manifest";
 import type { LanguageCode, TranscribeMode } from "@/lib/sarvam/types";
@@ -72,7 +71,11 @@ const LANGUAGES: { value: LanguageCode; label: string }[] = [
   { value: "ml-IN", label: "Malayalam" },
 ];
 
-const STORAGE_KEY = "captionstudios.session.v1";
+const STORAGE_KEY_BASE = "captionstudios.session.v1";
+function sessionStorageKey(): string {
+  const scope = getProjectStorageScope();
+  return scope ? `${STORAGE_KEY_BASE}::${scope}` : STORAGE_KEY_BASE;
+}
 const LEGACY_KARAOKE_HIGHLIGHT = "#facc15";
 
 
@@ -114,7 +117,7 @@ function readPersistedState(): PersistedState | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(sessionStorageKey());
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const storedCaption = parsed.captionSettings;
@@ -219,7 +222,7 @@ function StudioLoadingShell() {
 }
 
 function StudioApp() {
-  const router = useRouter();
+
   const initialHandoff = useMemo(() => {
     try { return readActiveProject(); } catch { return null; }
   }, []);
@@ -285,9 +288,9 @@ function StudioApp() {
 
   const cues = history.present;
   const cuesRef = useRef(cues);
-  cuesRef.current = cues;
+  useEffect(() => { cuesRef.current = cues; }, [cues]);
   const captionSettingsRef = useRef(captionSettings);
-  captionSettingsRef.current = captionSettings;
+  useEffect(() => { captionSettingsRef.current = captionSettings; }, [captionSettings]);
   const styleCacheRef = useRef<StyleCache>((initialSession?.styleCache as StyleCache | undefined) ?? {});
   const [styleCacheKeys, setStyleCacheKeys] = useState<string[]>(() => Object.keys((initialSession?.styleCache as StyleCache | undefined) ?? {}));
   const syncStyleCacheKeys = useCallback(() => {
@@ -362,7 +365,7 @@ function StudioApp() {
         transcriptMeta,
         styleCache: styleCacheRef.current,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(sessionStorageKey(), JSON.stringify(state));
     } catch {
       // Private mode or quota - ignore.
     }
@@ -504,7 +507,15 @@ function StudioApp() {
 
     const restoreProject = async () => {
       try {
-        const handoff = readActiveProject();
+        let handoff = readActiveProject();
+        if (!handoff) {
+          const pending = readPendingHandoff();
+          if (pending) {
+            clearPendingHandoff();
+            handoff = pending;
+            try { writeActiveProject(pending); } catch { /* ignore */ }
+          }
+        }
         if (cancelled) return;
 
         if (handoff) {
@@ -713,7 +724,7 @@ function StudioApp() {
 
         if (!stored) {
           if (handoff?.projectId) {
-            setError("The original media file could not be found in local storage. Your saved captions are safe — relink the original media file to continue.");
+            setError("The original media file could not be found in local storage. Your saved captions are safe â€” relink the original media file to continue.");
           } else if (initialSession?.cues.length) {
             setError("Your previous caption session was found, but its media file is missing from local storage.");
           }
@@ -1287,7 +1298,7 @@ function StudioApp() {
     probe.style.position = "absolute";
     probe.style.visibility = "hidden";
     probe.style.fontFamily = CAPTION_FONT_STACK[font];
-    probe.textContent = "Aaఅఆ";
+    probe.textContent = "Aaà°…à°†";
     document.body.appendChild(probe);
     const resolved = getComputedStyle(probe).fontFamily;
     probe.remove();
@@ -1410,17 +1421,17 @@ function StudioApp() {
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
 
   const progressLabel = useMemo(() => {
-    if (phase === "extracting") return "Extracting audio…";
+    if (phase === "extracting") return "Extracting audioâ€¦";
     if (phase === "transcribing") {
       const count = chunkStatuses.filter((c) => c.status === "done").length;
-      return `Transcribing part ${Math.min(count + 1, chunkStatuses.length || 1)} of ${chunkStatuses.length || 1}…`;
+      return `Transcribing part ${Math.min(count + 1, chunkStatuses.length || 1)} of ${chunkStatuses.length || 1}â€¦`;
     }
-    if (phase === "building") return "Building subtitles…";
+    if (phase === "building") return "Building subtitlesâ€¦";
     if (phase === "done") {
       const failed = progress?.failedChunks ?? 0;
       return failed > 0
         ? `Finished with ${failed} failed chunk${failed === 1 ? "" : "s"}`
-        : "Done — fine-tune your captions";
+        : "Done â€” fine-tune your captions";
     }
     return "Ready when you are";
   }, [phase, chunkStatuses, progress]);
@@ -1441,7 +1452,6 @@ function StudioApp() {
     }
   }, [wordsPerLine, phase, transcriptMeta?.mode, selection, transcriptMeta]);
 
-﻿
 
 
   const outputScriptLabel =
@@ -1614,7 +1624,7 @@ function StudioApp() {
         >
           {isRestoring ? (
             <div className={styles.emptyList}>
-              <p className={styles.emptyListTitle}>Restoring captions…</p>
+              <p className={styles.emptyListTitle}>Restoring captionsâ€¦</p>
               <p className={styles.emptyListText}>Your saved project is being loaded.</p>
             </div>
           ) : cues.length === 0 ? (
@@ -1782,7 +1792,6 @@ function StudioApp() {
     </div>
   );
 
-﻿
   const rightPanel = (
     <>
       <div className={styles.panelSection}>
@@ -1935,7 +1944,7 @@ function StudioApp() {
   if (isRestoring) return <StudioLoadingShell />;
 
   return (
-    <>
+    <ProjectStorageScope>
       <div style={isExportingVideo ? { filter: "blur(6px)", pointerEvents: "none", userSelect: "none" } : undefined}>
         <EditorShell topBar={topBar} leftPanel={leftPanel} stage={stage} rightPanel={rightPanel} bottomPanel={bottomPanel} />
       </div>
@@ -1945,7 +1954,7 @@ function StudioApp() {
             <p className={styles.exportModalEyebrow}>Export</p>
             <h2 className={styles.exportModalTitle}>Rendering your video</h2>
             <p className={styles.exportModalStatus} aria-live="polite">
-              {exportProgress > 0 ? `Exporting… ${exportProgress}%` : "Preparing… 0%"}
+              {exportProgress > 0 ? `Exportingâ€¦ ${exportProgress}%` : "Preparingâ€¦ 0%"}
             </p>
             <div className={styles.halftoneOrb} aria-hidden="true">
               <div className={styles.halftoneOrbInner} />
@@ -1959,7 +1968,7 @@ function StudioApp() {
           </div>
         </div>
       ) : null}
-    </>
+    </ProjectStorageScope>
   );
 }
 
@@ -1968,3 +1977,4 @@ export default function Home() {
   if (!mounted) return <StudioLoadingShell />;
   return <StudioApp />;
 }
+

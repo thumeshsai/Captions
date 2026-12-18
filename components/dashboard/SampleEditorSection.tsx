@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { writeActiveProject } from "@/lib/projects/storage";
+import { writeActiveProject, writePendingHandoff } from "@/lib/projects/storage";
 import type { ProjectHandoff } from "@/lib/projects/types";
+import { AuthPromptModal } from "@/components/AuthPromptModal";
 import styles from "./Dashboard.module.css";
 
 type Lang = "te" | "tg" | "en" | "mixed";
@@ -28,6 +30,8 @@ const SAMPLE_CONFIGS: SampleConfig[] = [
     },
   },
 ];
+
+const DEMO_POSTER = "/samples/optimized/Demo-poster.jpg";
 
 const LANGS: { id: Lang; label: string; name: string }[] = [
   { id: "te", label: "Native Telugu", name: "Native Telugu" },
@@ -82,6 +86,7 @@ type SampleEditorSectionProps = { selectedSampleId?: string };
 
 export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionProps) {
   const router = useRouter();
+  const { isSignedIn } = useAuth();
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [lang, setLang] = useState<Lang>("te");
@@ -96,6 +101,7 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   const [draftText, setDraftText] = useState("");
   const [reduceMotion, setReduceMotion] = useState(false);
   const [showControls, setShowControls] = useState(true);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const hideControlsTimer = useRef<number | null>(null);
   const textBtnRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const [truncated, setTruncated] = useState<Record<number, boolean>>({});
@@ -125,10 +131,18 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
           setShouldLoadVideo(true);
           if (v && v.getAttribute("src") && v.paused) { void v.play().catch(() => {}); }
         } else {
-          if (v && !v.paused) v.pause();
+          // Pause and unload to avoid offscreen buffering/CPU.
+          if (v) {
+            v.pause();
+            if (v.getAttribute("src")) {
+              v.removeAttribute("src");
+              v.load();
+            }
+          }
+          setShouldLoadVideo(false);
         }
       },
-      { threshold: 0.01, rootMargin: "300px 0px 300px 0px" },
+      { threshold: 0.01, rootMargin: "120px 0px 120px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -140,6 +154,7 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
     if (!v) return;
     if (!v.getAttribute("src")) {
       v.src = sample.video;
+      v.preload = "metadata";
       v.load();
     }
     const p = v.play();
@@ -219,7 +234,7 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   useEffect(() => () => { if (hideControlsTimer.current) window.clearTimeout(hideControlsTimer.current); }, []);
 
   const availableLangs = LANGS.filter((l) => Boolean(sample.files[l.id]));
-  const lines = byLang[lang] ?? byLang.te ?? byLang.tg ?? byLang.en ?? byLang.mixed ?? [];
+  const lines = useMemo(() => byLang[lang] ?? byLang.te ?? byLang.tg ?? byLang.en ?? byLang.mixed ?? [], [byLang, lang]);
   const activeIndex = useMemo(() => {
     const idx = lines.findIndex((l) => timeSec >= l.start && timeSec < l.end);
     if (idx >= 0) return idx;
@@ -306,6 +321,11 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
       fileName: sample.video.split("/").pop() || "sample.mp4",
       mediaKind: "video",
     };
+    if (!isSignedIn) {
+      writePendingHandoff(handoff);
+      setShowAuthPrompt(true);
+      return;
+    }
     writeActiveProject(handoff);
     router.push("/editor");
   };
@@ -330,12 +350,17 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
               ref={videoRef}
               className={styles.sampleSlideVideo}
               src={shouldLoadVideo ? sample.video : undefined}
+              poster={DEMO_POSTER}
               playsInline
               muted={muted}
               loop
               preload={shouldLoadVideo ? "metadata" : "none"}
               onClick={() => { void togglePlay(); }}
-              onError={() => setLoadError(`Video couldn't load (${sample.video}). Check the file and refresh.`)}
+              onError={() => {
+                const v = videoRef.current;
+                if (!v?.getAttribute("src")) return;
+                setLoadError(`Video couldn't load (${sample.video}). Check the file and refresh.`);
+              }}
             />
             <div className={styles.sampleEditorCaptionLayer}>
               {activeLine ? (
@@ -443,6 +468,13 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
           </div>
         </div>
       </div>
+      <AuthPromptModal
+        open={showAuthPrompt}
+        onClose={() => setShowAuthPrompt(false)}
+        title="Sign in to open the editor"
+        message="Sign in to open this sample in the editor, customize captions, and export your reel. Your selected sample and language will be ready after sign-in."
+        redirectUrl="/editor"
+      />
     </div>
   );
 }

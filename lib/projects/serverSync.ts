@@ -1,0 +1,66 @@
+﻿import type { ProjectEditorDraft, ProjectRecord } from "./types";
+
+async function safeJson<T>(res: Response): Promise<T | null> {
+  try { return (await res.json()) as T; } catch { return null; }
+}
+
+export async function pushProjectsToServer(projects: ProjectRecord[]): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    const res = await fetch("/api/projects", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projects }),
+      credentials: "same-origin",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function pullProjectsFromServer(): Promise<ProjectRecord[] | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch("/api/projects", { method: "GET", credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await safeJson<{ projects?: ProjectRecord[] }>(res);
+    return Array.isArray(data?.projects) ? (data!.projects as ProjectRecord[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function pushDraftToServer(draft: ProjectEditorDraft): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(draft.projectId)}/draft`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ draft }),
+      credentials: "same-origin",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+const MIGRATION_FLAG_PREFIX = "captionstudio.serverSync.migrated.v1";
+
+export async function migrateLocalProjectsToServerIfNeeded(userId: string, localProjects: ProjectRecord[]): Promise<void> {
+  if (typeof window === "undefined") return;
+  const flag = `${MIGRATION_FLAG_PREFIX}::${userId}`;
+  try {
+    if (window.localStorage.getItem(flag) === "1") return;
+    if (localProjects.length === 0) {
+      // Nothing to push; mark as migrated to avoid repeated attempts.
+      window.localStorage.setItem(flag, "1");
+      return;
+    }
+    const ok = await pushProjectsToServer(localProjects);
+    if (ok) window.localStorage.setItem(flag, "1");
+  } catch {
+    // no-op (store may be unconfigured)
+  }
+}
