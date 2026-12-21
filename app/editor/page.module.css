@@ -773,19 +773,62 @@
   background: rgba(255,255,255,0.04);
   color: #D8D2C9;
   font-size: 12px;
+  line-height: 1.2;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 .fontChip:hover {
-  background: rgba(255,255,255,0.08);
-  border-color: rgba(255,255,255,0.2);
-  color: #F7F4EE;
+  background: rgba(255, 244, 236, 0.08);
+  border-color: rgba(255, 209, 102, 0.38);
+  color: #FFF4EC;
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.08);
+}
+.fontChip:active {
+  transform: translateY(1px);
+}
+.fontChip:focus-visible,
+.secondaryBtn:focus-visible {
+  outline: 2px solid #FFD166;
+  outline-offset: 2px;
 }
 .fontChipActive,
 .fontChipActive:hover {
-  border-color: rgba(255,209,102,0.7);
+  border-color: rgba(255,209,102,0.78);
   color: #FFD166;
-  background: rgba(255,209,102,0.1);
+  background: rgba(255,209,102,0.14);
+  box-shadow: 0 0 0 1px rgba(255,209,102,0.16), inset 0 0 0 1px rgba(255,209,102,0.12);
+}
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.04);
+  color: #F7F4EE;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.secondaryBtn:hover {
+  background: rgba(255, 244, 236, 0.08);
+  border-color: rgba(255, 209, 102, 0.38);
+  color: #FFF4EC;
+}
+.secondaryBtn:active {
+  transform: translateY(1px);
+}
+.fontChip:disabled,
+.secondaryBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 

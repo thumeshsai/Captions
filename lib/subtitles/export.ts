@@ -1,4 +1,4 @@
-import type { Cue } from "./types";
+﻿import type { Cue } from "./types";
 import { getCaptionStylePreset } from "../timeline/types";
 import { renderCaptionFrame } from "../render/renderCaptionFrame";
 
@@ -230,6 +230,14 @@ export type VideoExportOptions = {
   wordHighlight?: boolean;
   animation?: string;
   fontFamily?: string;
+  textColor?: string;
+  outlineColor?: string;
+  outlineWidth?: number;
+  shadowBlur?: number;
+  shadowColor?: string;
+  shadowOffsetY?: number;
+  background?: { type: "none" } | { type: "solid"; color: string } | { type: "gradient"; colors: [string, string]; angleDeg?: number } | { type: "image"; assetId: string; opacity?: number };
+  backgroundImage?: CanvasImageSource | null;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 };
@@ -414,6 +422,14 @@ async function downloadVideoWithCaptionsMediaRecorder(
       highlightColor: highlight,
       wordHighlight,
       animation,
+      textColor: options.textColor,
+      outlineColor: options.outlineColor,
+      outlineWidth: options.outlineWidth,
+      shadowBlur: options.shadowBlur,
+      shadowColor: options.shadowColor,
+      shadowOffsetY: options.shadowOffsetY,
+      background: options.background,
+      backgroundImage: options.backgroundImage,
     }, width, height);
   };
 
@@ -527,3 +543,5 @@ export async function downloadVideoWithCaptions(
 ): Promise<void> {
   await downloadVideoWithCaptionsMediaRecorder(media, cues, fileName, options);
 }
+
+

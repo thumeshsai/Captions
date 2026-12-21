@@ -1,4 +1,6 @@
 ﻿"use client";
+import { listImageRecords, saveImageRecord, deleteImageRecord, getImageRecord, type StoredImageRecord } from "@/lib/captions/assets/imageStore";
+import { readImageAsset, IMAGE_ACCEPT } from "@/lib/captions/assets/imageImport";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -22,6 +24,8 @@ import { TemplateCard } from "@/components/TemplateCard";
 import { Timeline } from "@/components/Timeline";
 import { VideoPreview } from "@/components/VideoPreview";
 import { prepareAudioChunks } from "@/lib/audio";
+import { decodeAndResampleToMono16k } from "@/lib/audio/decode";
+import { downsamplePeaks } from "@/lib/timeline/waveform";
 import type { MediaSelection } from "@/lib/media/types";
 import { getMediaKind } from "@/lib/media/validate";
 import { readMediaDuration } from "@/lib/media/readMediaDuration";
@@ -263,11 +267,33 @@ function StudioApp() {
   const captionListRef = useRef<HTMLDivElement | null>(null);
   const userScrollPauseUntilRef = useRef(0);
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+
+  // Compute waveform peaks for uploaded media so the timeline shows audio waves immediately
+  // (sample projects may already restore peaks from draft; generation also computes them).
+  useEffect(() => {
+    if (!selection?.file || selection.file.size <= 0) return;
+    if (waveformPeaks.length > 0) return;
+    if (phase === "extracting" || phase === "transcribing" || phase === "building") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const decoded = await decodeAndResampleToMono16k(selection.file);
+        if (cancelled) return;
+        setWaveformPeaks(downsamplePeaks(decoded.samples, 1000));
+      } catch {
+        // Ignore: Timeline has a fallback decode path; some formats may not decode here.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selection?.file, selection?.url, waveformPeaks.length, phase]);
   const [playheadSec, setPlayheadSec] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveNonce, setSaveNonce] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [importedImages, setImportedImages] = useState<StoredImageRecord[]>([]);
+  const [imageImportError, setImageImportError] = useState<string | null>(null);
+  const imageFileInputRef = useRef<HTMLInputElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const saveSeqRef = useRef(0);
   const lastSavedFingerprintRef = useRef<string>("");
@@ -291,6 +317,14 @@ function StudioApp() {
   useEffect(() => { cuesRef.current = cues; }, [cues]);
   const captionSettingsRef = useRef(captionSettings);
   useEffect(() => { captionSettingsRef.current = captionSettings; }, [captionSettings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try { const images = await listImageRecords(); if (!cancelled) setImportedImages(images); } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const styleCacheRef = useRef<StyleCache>((initialSession?.styleCache as StyleCache | undefined) ?? {});
   const [styleCacheKeys, setStyleCacheKeys] = useState<string[]>(() => Object.keys((initialSession?.styleCache as StyleCache | undefined) ?? {}));
   const syncStyleCacheKeys = useCallback(() => {
@@ -724,7 +758,7 @@ function StudioApp() {
 
         if (!stored) {
           if (handoff?.projectId) {
-            setError("The original media file could not be found in local storage. Your saved captions are safe â€” relink the original media file to continue.");
+            setError("The original media file could not be found in local storage. Your saved captions are safe - relink the original media file to continue.");
           } else if (initialSession?.cues.length) {
             setError("Your previous caption session was found, but its media file is missing from local storage.");
           }
@@ -1305,6 +1339,25 @@ function StudioApp() {
     return resolved || CAPTION_FONT_STACK[font];
   }, []);
 
+  const handleImportImages = useCallback(async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setImageImportError(null);
+    const next: StoredImageRecord[] = [];
+    for (const file of Array.from(files)) {
+      try {
+        const asset = await readImageAsset(file);
+        const rec: StoredImageRecord = { id: (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "img_" + Date.now()), createdAt: new Date().toISOString(), ...asset };
+        await saveImageRecord(rec);
+        next.push(rec);
+      } catch (e) { setImageImportError(e instanceof Error ? e.message : "Could not import image."); }
+    }
+    if (next.length > 0) {
+      setImportedImages((cur) => [...next, ...cur]);
+      setCaptionSettings((cur) => ({ ...cur, background: { type: "image", assetId: next[0].id, opacity: 1 } }));
+    }
+    if (imageFileInputRef.current) imageFileInputRef.current.value = "";
+  }, []);
+
   const getEffectiveCues = useCallback(() => {
     const base = cuesRef.current;
     if (!editingCueId) return base;
@@ -1371,6 +1424,22 @@ function StudioApp() {
         // Best-effort font preload: some mobile browsers reject font.load() even when fonts render fine.
         // Continue with export and let canvas fall back if needed.
       }
+      let exportBackgroundImage: HTMLImageElement | null = null;
+      if (exportCaptionSettings.background?.type === "image" && exportCaptionSettings.background.assetId) {
+        try {
+          const rec = await getImageRecord(exportCaptionSettings.background.assetId);
+          if (rec) {
+            const blob = new Blob([rec.data], { type: rec.mimeType || "image/png" });
+            const url = URL.createObjectURL(blob);
+            exportBackgroundImage = await new Promise<HTMLImageElement | null>((resolve) => {
+              const img = new Image();
+              img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+              img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+              img.src = url;
+            });
+          }
+        } catch {}
+      }
       await downloadVideoWithCaptions(media, exportCues, selection.file.name, {
         fontSize: exportCaptionSettings.fontSize,
         box: exportCaptionSettings.box,
@@ -1379,6 +1448,14 @@ function StudioApp() {
         wordHighlight: exportCaptionSettings.wordHighlight,
         animation: exportCaptionSettings.animation,
         fontFamily: resolvedFontFamily,
+        textColor: exportCaptionSettings.textColor,
+        outlineColor: exportCaptionSettings.outlineColor,
+        outlineWidth: exportCaptionSettings.outlineWidth,
+        shadowBlur: exportCaptionSettings.shadowBlur,
+        shadowColor: exportCaptionSettings.shadowColor,
+        shadowOffsetY: exportCaptionSettings.shadowOffsetY,
+        background: exportCaptionSettings.background,
+        backgroundImage: exportBackgroundImage,
         onProgress: (p) => setExportProgress(Math.round(p)),
         signal: controller.signal,
       });
@@ -1421,17 +1498,17 @@ function StudioApp() {
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
 
   const progressLabel = useMemo(() => {
-    if (phase === "extracting") return "Extracting audioâ€¦";
+    if (phase === "extracting") return "Extracting audio...";
     if (phase === "transcribing") {
       const count = chunkStatuses.filter((c) => c.status === "done").length;
-      return `Transcribing part ${Math.min(count + 1, chunkStatuses.length || 1)} of ${chunkStatuses.length || 1}â€¦`;
+      return `Transcribing part ${Math.min(count + 1, chunkStatuses.length || 1)} of ${chunkStatuses.length || 1}...`;
     }
-    if (phase === "building") return "Building subtitlesâ€¦";
+    if (phase === "building") return "Building subtitles...";
     if (phase === "done") {
       const failed = progress?.failedChunks ?? 0;
       return failed > 0
         ? `Finished with ${failed} failed chunk${failed === 1 ? "" : "s"}`
-        : "Done â€” fine-tune your captions";
+        : "Done - fine-tune your captions";
     }
     return "Ready when you are";
   }, [phase, chunkStatuses, progress]);
@@ -1624,7 +1701,7 @@ function StudioApp() {
         >
           {isRestoring ? (
             <div className={styles.emptyList}>
-              <p className={styles.emptyListTitle}>Restoring captionsâ€¦</p>
+              <p className={styles.emptyListTitle}>Restoring captions...</p>
               <p className={styles.emptyListText}>Your saved project is being loaded.</p>
             </div>
           ) : cues.length === 0 ? (
@@ -1878,6 +1955,91 @@ function StudioApp() {
           <input type="checkbox" checked={captionSettings.wordHighlight} onChange={(event) => setCaptionSettings((current) => ({ ...current, wordHighlight: event.target.checked }))} />
           <span>Highlight active word</span>
         </label>
+        <div className={styles.field}>
+          <span>Text color</span>
+          <input type="color" value={captionSettings.textColor ?? "#ffffff"} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, textColor: e.target.value }))} />
+        </div>
+
+        <div className={styles.field}>
+          <span>Outline color</span>
+          <input type="color" value={captionSettings.outlineColor ?? "#000000"} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, outlineColor: e.target.value, outlineWidth: (cur.outlineWidth && cur.outlineWidth > 0) ? cur.outlineWidth : 2 }))} />
+        </div>
+
+        <div className={styles.field}>
+          <span>Outline width <em>{captionSettings.outlineWidth ?? 0}px</em></span>
+          <input type="range" min={0} max={10} step={1} value={captionSettings.outlineWidth ?? 0} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, outlineWidth: Number(e.target.value) }))} />
+        </div>
+
+        <div className={styles.field}>
+          <span>Shadow blur <em>{captionSettings.shadowBlur ?? 0}px</em></span>
+          <input type="range" min={0} max={30} step={1} value={captionSettings.shadowBlur ?? 0} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, shadowBlur: Number(e.target.value), shadowColor: cur.shadowColor ?? "rgba(0,0,0,0.6)", shadowOffsetY: cur.shadowOffsetY ?? 2 }))} />
+        </div>
+
+        <div className={styles.field}>
+          <span>Background</span>
+          <div className={styles.fontList}>
+            {(["none","solid","gradient","image"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`${styles.fontChip} ${(captionSettings.background?.type ?? "none") === t ? styles.fontChipActive : ""}`}
+                onClick={() => setCaptionSettings((cur) => ({
+                  ...cur,
+                  background:
+                    t === "none" ? { type: "none" } :
+                    t === "solid" ? { type: "solid", color: cur.background?.type === "solid" ? cur.background.color : "#000000" } :
+                    t === "gradient" ? { type: "gradient", colors: cur.background?.type === "gradient" ? cur.background.colors : ["#111827", "#d4af37"] } :
+                    { type: "image", assetId: cur.background?.type === "image" ? cur.background.assetId : (importedImages[0]?.id ?? ""), opacity: 1 }
+                }))}
+              >
+                {t[0].toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {captionSettings.background?.type === "solid" ? (
+          <div className={styles.field}>
+            <span>Background color</span>
+            <input type="color" value={captionSettings.background.color} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, background: { type: "solid", color: e.target.value } }))} />
+          </div>
+        ) : null}
+
+        {captionSettings.background?.type === "gradient" ? (
+          <>
+            <div className={styles.field}>
+              <span>Gradient colors</span>
+              <div style={{ display: "flex", gap: 8, minWidth: 0 }}>
+                <input type="color" style={{ flex: 1, minWidth: 0 }} value={captionSettings.background.colors[0]} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, background: { type: "gradient", colors: [e.target.value, cur.background?.type === "gradient" ? cur.background.colors[1] : "#d4af37"], angleDeg: cur.background?.type === "gradient" ? cur.background.angleDeg : 135 } }))} />
+                <input type="color" style={{ flex: 1, minWidth: 0 }} value={captionSettings.background.colors[1]} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, background: { type: "gradient", colors: [cur.background?.type === "gradient" ? cur.background.colors[0] : "#111827", e.target.value], angleDeg: cur.background?.type === "gradient" ? cur.background.angleDeg : 135 } }))} />
+              </div>
+            </div>
+            <div className={styles.field}>
+              <span>Gradient direction <em>{captionSettings.background.angleDeg ?? 135}°</em></span>
+              <input type="range" min={0} max={360} step={5} value={captionSettings.background.angleDeg ?? 135} onChange={(e) => setCaptionSettings((cur) => ({ ...cur, background: { type: "gradient", colors: cur.background?.type === "gradient" ? cur.background.colors : ["#111827", "#d4af37"], angleDeg: Number(e.target.value) } }))} />
+            </div>
+          </>
+        ) : null}
+
+        {captionSettings.background?.type === "image" ? (
+          <div className={styles.field}>
+            <span>Background image</span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button type="button" className={styles.secondaryBtn} onClick={() => imageFileInputRef.current?.click()}>Upload image</button>
+              <input ref={imageFileInputRef} type="file" accept={IMAGE_ACCEPT} style={{ display: "none" }} onChange={(e) => void handleImportImages(e.target.files)} />
+            </div>
+            {importedImages.length > 0 ? (
+              <div className={styles.fontList} style={{ marginTop: 8 }}>
+                {importedImages.map((img) => (
+                  <button key={img.id} type="button" className={`${styles.fontChip} ${captionSettings.background?.type === "image" && captionSettings.background.assetId === img.id ? styles.fontChipActive : ""}`} onClick={() => setCaptionSettings((cur) => ({ ...cur, background: { type: "image", assetId: img.id, opacity: 1 } }))}>
+                    {img.name}
+                  </button>
+                ))}
+              </div>
+            ) : <p className={styles.styleNote}>No background image selected yet.</p>}
+            {imageImportError ? <p className={styles.styleNote} style={{ color: "#f59e7b" }}>{imageImportError}</p> : null}
+          </div>
+        ) : null}
         <p className={styles.styleNote}>Styles apply instantly to preview and export.</p>
       </div>
 
@@ -1954,7 +2116,7 @@ function StudioApp() {
             <p className={styles.exportModalEyebrow}>Export</p>
             <h2 className={styles.exportModalTitle}>Rendering your video</h2>
             <p className={styles.exportModalStatus} aria-live="polite">
-              {exportProgress > 0 ? `Exportingâ€¦ ${exportProgress}%` : "Preparingâ€¦ 0%"}
+              {exportProgress > 0 ? `Exporting... ${exportProgress}%` : "Preparing... 0%"}
             </p>
             <div className={styles.halftoneOrb} aria-hidden="true">
               <div className={styles.halftoneOrbInner} />
@@ -1977,4 +2139,5 @@ export default function Home() {
   if (!mounted) return <StudioLoadingShell />;
   return <StudioApp />;
 }
+
 

@@ -11,6 +11,14 @@ export type RenderCaptionStyle = {
   highlightColor: string;
   wordHighlight: boolean;
   animation: string;
+  textColor?: string;
+  outlineColor?: string;
+  outlineWidth?: number;
+  shadowBlur?: number;
+  shadowColor?: string;
+  shadowOffsetY?: number;
+  background?: { type: "none" } | { type: "solid"; color: string } | { type: "gradient"; colors: [string, string]; angleDeg?: number } | { type: "image"; assetId: string; opacity?: number };
+  backgroundImage?: CanvasImageSource | null;
 };
 
 export type CaptionBounds = { x: number; y: number; w: number; h: number };
@@ -62,47 +70,64 @@ function lerp(a: number, b: number, t: number): number {
 export function computeAnimation(
   animation: string,
   elapsedSec: number,
+  remainingSec: number = Number.POSITIVE_INFINITY,
 ): { scale: number; alpha: number; offsetY: number; blurPx: number } {
-  const t = clamp01(elapsedSec / 0.25);
+  const t = clamp01(elapsedSec / 0.22);
   let scale = 1;
   let alpha = 1;
   let offsetY = 0;
   let blurPx = 0;
   switch (animation) {
     case "pop-in":
-      scale = 0.8 + 0.2 * Math.min(1, t * 1.5);
-      alpha = clamp01(t * 2);
+      scale = 0.82 + 0.18 * easeOutCubic(t);
+      alpha = clamp01(t * 2.5);
       break;
     case "bounce":
-      scale = t < 0.6 ? 0.96 + 0.08 * (t / 0.6) : 1.04 - 0.04 * ((t - 0.6) / 0.4);
-      offsetY = t < 0.6 ? (1 - t / 0.6) * 18 : 0;
+      scale = t < 0.6 ? 0.92 + 0.14 * (t / 0.6) : 1.06 - 0.06 * ((t - 0.6) / 0.4);
+      offsetY = t < 0.6 ? (1 - t / 0.6) * 14 : 0;
+      alpha = clamp01(t * 3);
       break;
     case "fade":
       alpha = t;
       break;
+    case "fade-out":
+      alpha = clamp01(remainingSec / 0.22);
+      break;
     case "slide-up":
-      offsetY = (1 - t) * 16;
+      offsetY = (1 - easeOutCubic(t)) * 18;
       alpha = t;
       break;
     case "slide-down":
-      offsetY = -(1 - t) * 16;
+      offsetY = -(1 - easeOutCubic(t)) * 18;
       alpha = t;
       break;
     case "scale-in":
-      scale = 0.85 + 0.15 * t;
+      scale = 0.86 + 0.14 * easeOutCubic(t);
       alpha = t;
       break;
     case "blur-in":
-      alpha = t;
-      blurPx = (1 - t) * 8;
+      alpha = clamp01(t * 1.4);
+      blurPx = (1 - t) * 7;
       break;
     case "elastic":
-      scale = t < 1 ? 0.7 + 0.3 * (1 - Math.pow(1 - t, 3)) + 0.06 * Math.sin(t * Math.PI) : 1;
+      scale = t < 1 ? 0.72 + 0.28 * (1 - Math.pow(1 - t, 3)) + 0.08 * Math.sin(t * Math.PI) : 1;
       alpha = clamp01(t * 2);
       break;
-    case "typewriter":
-      alpha = 1;
+    case "glitch":
+      alpha = clamp01(t * 4);
+      offsetY = t < 0.25 ? (Math.sin(elapsedSec * 90) * 2) : 0;
+      scale = t < 0.25 ? 1 + Math.sin(elapsedSec * 70) * 0.01 : 1;
       break;
+    case "neon-glow":
+    case "text-3d":
+    case "typewriter":
+    case "word-highlight":
+    case "karaoke-sweep":
+    case "highlight-box":
+      alpha = clamp01(t * 3);
+      break;
+    case "static":
+    case "none":
     default:
       break;
   }
@@ -244,6 +269,35 @@ function buildLines(ctx: CanvasRenderingContext2D, tokens: string[], maxWidth: n
   });
   if (current.tokens.length) lines.push(current);
   return lines;
+}
+
+function drawCaptionBackground(ctx: CanvasRenderingContext2D, style: RenderCaptionStyle, bounds: { x: number; y: number; w: number; h: number }) {
+  const bg = style.background;
+  if (!bg || bg.type === "none") return;
+  const padX = Math.max(8, bounds.h * 0.18);
+  const padY = Math.max(6, bounds.h * 0.14);
+  const x = bounds.x - padX;
+  const y = bounds.y - padY;
+  const w = bounds.w + padX * 2;
+  const h = bounds.h + padY * 2;
+  const r = Math.min(18, h * 0.2);
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  if (bg.type === "solid") {
+    ctx.fillStyle = bg.color;
+    ctx.fillRect(x, y, w, h);
+  } else if (bg.type === "gradient") {
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, bg.colors[0]);
+    g.addColorStop(1, bg.colors[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+  } else if (bg.type === "image" && style.backgroundImage) {
+    ctx.globalAlpha *= bg.opacity ?? 1;
+    ctx.drawImage(style.backgroundImage, x, y, w, h);
+  }
+  ctx.restore();
 }
 
 type WordRect = { x: number; y: number; w: number; h: number; lineIndex: number; tokenIndex: number; ordinal: number; token: string };
@@ -418,15 +472,36 @@ function drawBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   ctx.stroke();
   ctx.restore();
 }
+// Applies the user's colour, outline and shadow choices over a style's built-in look.
+function withUser(style: RenderCaptionStyle, base: Parameters<typeof drawToken>[4]): Parameters<typeof drawToken>[4] {
+  const o = { ...base };
+  if (style.textColor) o.fill = style.textColor;
+  if (style.outlineColor) o.stroke = style.outlineColor;
+  if (typeof style.outlineWidth === "number") {
+    o.strokeWidth = style.outlineWidth;
+    o.stroke = style.outlineColor ?? o.stroke ?? "rgba(0,0,0,0.85)";
+  }
+  if (typeof style.shadowBlur === "number") {
+    o.shadowBlur = style.shadowBlur;
+    o.shadowColor = style.shadowColor ?? "rgba(0,0,0,0.6)";
+    o.shadowOffsetY = style.shadowOffsetY ?? 0;
+  }
+  return o;
+}
+
 export function renderCaptionFrame(
   ctx: CanvasRenderingContext2D,
   cue: Cue | null | undefined,
   timeSec: number,
-  style: RenderCaptionStyle,
+  input: RenderCaptionStyle,
   width: number,
   height: number,
 ): CaptionBounds | null {
   if (!cue) return null;
+  // Slider values are preview pixels (about 225px wide); scale them so export matches.
+  const unit = width / 225;
+  const px = (v?: number) => (typeof v === "number" ? v * unit : undefined);
+  const style: RenderCaptionStyle = { ...input, outlineWidth: px(input.outlineWidth), shadowBlur: px(input.shadowBlur), shadowOffsetY: px(input.shadowOffsetY) };
   const rawText = cue.text || "";
   if (!rawText.trim()) return null;
 
@@ -435,11 +510,23 @@ export function renderCaptionFrame(
   const layout = getBaseLayout(rawText, style, preset, width, height, ctx);
   const { indic, fontPx: fontPxBase, lineHeight, weight, lines, totalTextH, anchorY, cx } = layout;
   const fontFamily = style.fontFamily;
-  const baseText = preset.textColor || "#FFFFFF";
+  const baseText = style.textColor || preset.textColor || "#FFFFFF";
 
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
+
+  // Global entry/exit animation (applies to preview + export).
+  const elapsedCue = Math.max(0, timeSec - (cue.start ?? 0));
+  const remainingCue = Math.max(0, (cue.end ?? 0) - timeSec);
+  const anim = computeAnimation(String(style.animation || "none"), elapsedCue, remainingCue);
+  const animCx = width / 2;
+  const animCy = (style.box?.cy ?? 0.78) * height;
+  ctx.globalAlpha *= anim.alpha;
+  ctx.translate(animCx, animCy + anim.offsetY);
+  ctx.scale(anim.scale, anim.scale);
+  ctx.translate(-animCx, -animCy);
+  if (anim.blurPx > 0) ctx.filter = `blur(${anim.blurPx}px)`;
 
   // Special case: one-word shows a single word at a time.
   if (id === "one-word") {
@@ -459,11 +546,12 @@ export function renderCaptionFrame(
     const punch = 0.92 + 0.08 * easeOutCubic(clamp01((timeSec - p.start) / 0.12));
     const alpha = clamp01((timeSec - p.start) / 0.08);
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha *= alpha;
     ctx.translate(width / 2, y);
     ctx.scale(punch, punch);
     ctx.translate(-width / 2, -y);
-    drawToken(ctx, token, x, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.55)", shadowBlur: Math.max(2, fitted * 0.06), shadowOffsetY: Math.max(1, fitted * 0.03) });
+    if (style.background && style.background.type !== "none") { drawCaptionBackground(ctx, style, { x, y: y - fitted / 2, w, h: fitted }); }
+    drawToken(ctx, token, x, y, { fill: style.textColor || style.highlightColor || "#FFFFFF", stroke: style.outlineColor, strokeWidth: typeof style.outlineWidth === "number" ? style.outlineWidth : 0, shadowColor: style.shadowColor ?? "rgba(0,0,0,0.55)", shadowBlur: typeof style.shadowBlur === "number" ? style.shadowBlur : Math.max(2, fitted * 0.06), shadowOffsetY: typeof style.shadowOffsetY === "number" ? style.shadowOffsetY : Math.max(1, fitted * 0.03) });
     ctx.restore();
     ctx.restore();
     return null;
@@ -484,12 +572,19 @@ export function renderCaptionFrame(
     const heroT = clamp01((elapsed - 0.08) / 0.18);
     const heroScale = 0.9 + 0.1 * easeOutCubic(heroT);
     const heroAlpha = heroT;
+    if (style.background && style.background.type !== "none") {
+      ctx.font = `800 ${heroPx}px ${fontFamily}`;
+      const bw = Math.min(width * 0.86, ctx.measureText(heroText).width);
+      ctx.font = `600 ${topPx}px ${fontFamily}`;
+      const w = Math.max(bw, ctx.measureText(topText).width);
+      drawCaptionBackground(ctx, style, { x: cx * width - w / 2, y: centerY - heroPx * 0.55 - topPx / 2, w, h: heroPx * 1.27 + topPx / 2 });
+    }
     if (topText) {
       ctx.save();
       ctx.font = `600 ${topPx}px ${fontFamily}`;
       const tw = ctx.measureText(topText).width;
-      ctx.globalAlpha = topAlpha;
-      drawToken(ctx, topText, cx * width - tw / 2, centerY - heroPx * 0.55, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: topPx * 0.08, shadowOffsetY: 1, alpha: 1 });
+      ctx.globalAlpha *= topAlpha;
+      drawToken(ctx, topText, cx * width - tw / 2, centerY - heroPx * 0.55, withUser(style, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: topPx * 0.08, shadowOffsetY: 1, alpha: 1 }));
       ctx.restore();
     }
     if (heroText) {
@@ -498,12 +593,12 @@ export function renderCaptionFrame(
       const fitted = fitFontSize(ctx, heroText, heroWeight, fontFamily, width * 0.86, heroPx, Math.max(14, heroPx * 0.55));
       ctx.font = `${heroWeight} ${fitted}px ${fontFamily}`;
       const hw = ctx.measureText(heroText).width;
-      ctx.globalAlpha = heroAlpha;
+      ctx.globalAlpha *= heroAlpha;
       const heroCy = centerY + fitted * 0.22;
       ctx.translate(cx * width, heroCy);
       ctx.scale(heroScale, heroScale);
       ctx.translate(-cx * width, -heroCy);
-      drawToken(ctx, heroText, cx * width - hw / 2, heroCy, { fill: "#FACC15", stroke: "rgba(0,0,0,0.25)", strokeWidth: Math.max(1, fitted * 0.02), shadowColor: "rgba(0,0,0,0.55)", shadowBlur: fitted * 0.1, shadowOffsetY: Math.max(2, fitted * 0.04) });
+      drawToken(ctx, heroText, cx * width - hw / 2, heroCy, withUser(style, { fill: "#FACC15", stroke: "rgba(0,0,0,0.25)", strokeWidth: Math.max(1, fitted * 0.02), shadowColor: "rgba(0,0,0,0.55)", shadowBlur: fitted * 0.1, shadowOffsetY: Math.max(2, fitted * 0.04) }));
       ctx.restore();
     }
     ctx.restore();
@@ -539,9 +634,13 @@ export function renderCaptionFrame(
     const termBoxX = cx * width - termBoxW / 2;
     const termBoxY = (style.box?.cy ?? (style.position === "top" ? 0.2 : style.position === "middle" ? 0.5 : 0.78)) * height - boxH / 2;
     ctx.save();
-    ctx.fillStyle = "rgba(24,24,27,0.85)";
-    drawRoundedRect(ctx, termBoxX, termBoxY, termBoxW, boxH, termPx * 0.28);
-    ctx.fill();
+    if (style.background && style.background.type !== "none") {
+      drawCaptionBackground(ctx, style, { x: termBoxX, y: termBoxY, w: termBoxW, h: boxH });
+    } else {
+      ctx.fillStyle = "rgba(24,24,27,0.85)";
+      drawRoundedRect(ctx, termBoxX, termBoxY, termBoxW, boxH, termPx * 0.28);
+      ctx.fill();
+    }
     ctx.font = `500 ${termPx}px ${monoFamily}`;
     let consumed = 0;
     let cursorX = termBoxX + termPx * 0.6 + promptW;
@@ -556,8 +655,7 @@ export function renderCaptionFrame(
       const remaining = shown - consumed;
       const visibleInLine = Math.max(0, Math.min(lineChars.length, remaining));
       const visibleText = lineChars.slice(0, visibleInLine).join("");
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillText(visibleText, termBoxX + termPx * 0.6 + promptW, y);
+      drawToken(ctx, visibleText, termBoxX + termPx * 0.6 + promptW, y, withUser(style, { fill: "#FFFFFF" }));
       if (shown >= consumed && shown <= consumed + lineChars.length) {
         cursorX = termBoxX + termPx * 0.6 + promptW + ctx.measureText(visibleText).width;
         cursorY = y;
@@ -615,11 +713,16 @@ export function renderCaptionFrame(
   // cinema-line: thin, wide-letter-spaced (non-Indic only), white, soft shadow, gentle fade. Placeholder design.
   if (id === "cinema-line") {
     ctx.save();
-    ctx.globalAlpha = clamp01(elapsed / 0.35);
+    ctx.globalAlpha *= clamp01(elapsed / 0.35);
     ctx.font = `${preset.weight ?? 400} ${fontPxBase}px ${fontFamily}`;
     const cinemaLines = buildLines(ctx, displayWords, width * 0.9);
     const th = cinemaLines.length * lineHeight;
     const ay = style.position === "top" ? height * 0.12 + lineHeight / 2 : style.position === "middle" ? height * 0.5 - th / 2 + lineHeight / 2 : height - height * 0.12 - th / 2;
+    if (style.background && style.background.type !== "none") {
+      // Latin text is letter-spaced below, so allow for the extra width.
+      const w = Math.min(width * 0.92, Math.max(...cinemaLines.map((l) => ctx.measureText(l.tokens.join(" ")).width + (indic ? 0 : l.tokens.join(" ").length * fontPxBase * 0.12))));
+      drawCaptionBackground(ctx, style, { x: cx * width - w / 2, y: ay - lineHeight / 2, w, h: th });
+    }
     cinemaLines.forEach((line, li) => {
       const y = ay + li * lineHeight;
       // Simulate wide letter spacing for non-Indic by drawing grapheme-by-grapheme.
@@ -627,14 +730,14 @@ export function renderCaptionFrame(
       const centerX = cx * width;
       if (indic) {
         const tw = ctx.measureText(lineText).width;
-        drawToken(ctx, lineText, centerX - tw / 2, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 });
+        drawToken(ctx, lineText, centerX - tw / 2, y, withUser(style, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 }));
       } else {
         const chars = splitGraphemes(lineText);
         const extra = Math.max(1, fontPxBase * 0.12);
         const baseW = chars.reduce((a, c) => a + ctx.measureText(c).width, 0);
         let x = centerX - (baseW + extra * Math.max(0, chars.length - 1)) / 2;
         chars.forEach((ch) => {
-          drawToken(ctx, ch, x, y, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 });
+          drawToken(ctx, ch, x, y, withUser(style, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.45)", shadowBlur: Math.max(2, fontPxBase * 0.12), shadowOffsetY: 1 }));
           x += ctx.measureText(ch).width + extra;
         });
       }
@@ -666,24 +769,34 @@ export function renderCaptionFrame(
       const bw = line.total + padX * 2;
       const bh = lineHeight + padY * 0.2;
       ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha *= alpha;
       ctx.translate(cx, y);
       ctx.scale(sc, sc);
       ctx.translate(-cx, -y);
-      ctx.fillStyle = "#FFFFFF";
-      drawRoundedRect(ctx, bx, by, bw, bh, fontPxBase * 0.28);
-      ctx.fill();
+      if (style.background && style.background.type !== "none") {
+        drawCaptionBackground(ctx, style, { x: bx, y: by, w: bw, h: bh });
+      } else {
+        ctx.fillStyle = "#FFFFFF";
+        drawRoundedRect(ctx, bx, by, bw, bh, fontPxBase * 0.28);
+        ctx.fill();
+      }
       ctx.font = `${weight} ${fontPxBase}px ${fontFamily}`;
       const lineText = line.tokens.join(" ");
       const tx = cx - line.total / 2;
-      ctx.fillStyle = isLast ? "#F04E37" : "#111827";
-      ctx.fillText(lineText, tx, y);
+      drawToken(ctx, lineText, tx, y, withUser(style, { fill: isLast ? "#F04E37" : "#111827" }));
       ctx.restore();
     });
     ctx.restore();
     return null;
   }
 
+  if (style.background && style.background.type !== "none" && rects.length > 0) {
+    const minX = Math.min(...rects.map(r => r.x));
+    const maxX = Math.max(...rects.map(r => r.x + r.w));
+    const minY = Math.min(...rects.map(r => r.y - r.h / 2));
+    const maxY = Math.max(...rects.map(r => r.y + r.h / 2));
+    drawCaptionBackground(ctx, style, { x: minX, y: minY, w: maxX - minX, h: maxY - minY });
+  }
   // Draw sliding background/shape for styles that need it.
   if (activeRect && sliding) {
     if (id === "punch-box") {
@@ -910,6 +1023,53 @@ export function renderCaptionFrame(
       }
 
 
+      const activeColor = style.highlightColor || preset.highlightColor || "#FFD166";
+      // Word-by-word reveal
+      if (style.animation === "typewriter" && timeSec < wp.start) {
+        alpha = 0;
+      }
+      // User color overrides
+      if (style.textColor && !(isActive && style.wordHighlight)) {
+        fill = style.textColor;
+      }
+      if (isActive && style.wordHighlight) {
+        if (id === "hollow-fill") { fill = activeColor; stroke = style.outlineColor || activeColor; }
+        else if (id === "pill-pop") { fill = "#111827"; }
+        else if ((id as string) === "punch-box" || (id as string) === "one-word" || (id as string) === "bracket-focus" || (id as string) === "wave-line" || (id as string) === "underline-bar" || (id as string) === "ring-focus" || (id as string) === "glow-word" || (id as string) === "serif-story" || (id as string) === "cinema-line" || (id as string) === "tight-grotesk") { fill = style.textColor || baseText; }
+        else { fill = activeColor; }
+      } else if (style.textColor) {
+        // keep non-active text color override; some presets set special inactive colors
+        if (id === "hollow-fill") { stroke = style.outlineColor || style.textColor; }
+      }
+      if (typeof style.outlineWidth === "number") {
+        strokeW = style.outlineWidth;
+        if (style.outlineWidth > 0) stroke = style.outlineColor ?? (stroke === "transparent" ? "rgba(0,0,0,0.85)" : stroke);
+        else stroke = "transparent";
+      } else if (style.outlineColor) {
+        stroke = style.outlineColor;
+        if (strokeW === 0) strokeW = Math.max(1.5, fontPxBase * 0.05);
+      }
+      if (typeof style.shadowBlur === "number") {
+        shadowBlur = style.shadowBlur;
+        shadowColor = style.shadowColor ?? (shadowBlur > 0 ? "rgba(0,0,0,0.6)" : "transparent");
+        shadowOffsetY = style.shadowOffsetY ?? 0;
+      } else if (style.shadowColor) {
+        shadowColor = style.shadowColor;
+      }
+      if (style.animation === "neon-glow" && isActive) {
+        shadowColor = style.highlightColor || preset.highlightColor || "#7df9ff";
+        shadowBlur = Math.max(shadowBlur, fontPxBase * 0.45);
+        shadowOffsetY = 0;
+      }
+      if (style.animation === "word-highlight" && isActive) {
+        const t = clamp01((timeSec - wp.start) / 0.12);
+        scale = Math.max(scale, 1 + 0.08 * Math.sin(Math.min(1, t) * Math.PI));
+      }
+      if (style.animation === "text-3d") {
+        shadowColor = style.shadowColor ?? "rgba(0,0,0,0.55)";
+        shadowBlur = Math.max(shadowBlur, fontPxBase * 0.06);
+        shadowOffsetY = Math.max(shadowOffsetY, fontPxBase * 0.08);
+      }
       const cx = x + tokenW / 2;
       const cy = y;
       ctx.translate(cx, cy + offsetY);
@@ -922,7 +1082,7 @@ export function renderCaptionFrame(
         const p = clamp01((timeSec - wp.start) / 0.22);
         if (p < 1) {
           ctx.save();
-          ctx.globalAlpha = alpha * 0.25;
+          ctx.globalAlpha *= alpha * 0.25;
           ctx.filter = `blur(${((1 - p) * 4).toFixed(2)}px)`;
           ctx.fillStyle = fill;
           ctx.fillText(token, x, y);
@@ -934,7 +1094,7 @@ export function renderCaptionFrame(
       // Special: hollow-fill inactive uses stroke-only.
       if (id === "hollow-fill" && !isActive) {
         ctx.save();
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha *= alpha;
         ctx.lineWidth = strokeW;
         ctx.strokeStyle = stroke;
         ctx.strokeText(token, x, y);
@@ -969,7 +1129,7 @@ export function renderCaptionFrame(
       if (id === "glow-word" && isActive) {
         const pulse = 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(timeSec * 8));
         ctx.save();
-        ctx.globalAlpha = alpha * 0.9;
+        ctx.globalAlpha *= alpha * 0.9;
         ctx.shadowColor = `rgba(255,255,255,${0.9 * pulse})`;
         ctx.shadowBlur = fontPxBase * 0.45;
         ctx.fillStyle = "#FFFFFF";

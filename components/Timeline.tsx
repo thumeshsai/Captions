@@ -258,23 +258,32 @@ const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime
   useEffect(() => {
     let cancelled = false;
     const w = Math.max(1, Math.floor(width));
+
+    const buildFallback = () => {
+      if (!fallbackPeaks || fallbackPeaks.length === 0) return null;
+      const data: { min: number; max: number }[] = [];
+      for (let x = 0; x < w; x++) {
+        const i0 = Math.floor((x / w) * fallbackPeaks.length);
+        const i1 = Math.max(i0 + 1, Math.floor(((x + 1) / w) * fallbackPeaks.length));
+        let mn = 0, mx = 0;
+        for (let i = i0; i < i1 && i < fallbackPeaks.length; i++) { const v = Math.abs(fallbackPeaks[i]); mn = Math.min(mn, -v); mx = Math.max(mx, v); }
+        data.push({ min: mn, max: mx });
+      }
+      return data;
+    };
+
+    const fallback = buildFallback();
     if (cacheRef.current && cacheRef.current.url === (mediaUrl ?? "") && cacheRef.current.width === w) {
       setPeaks(cacheRef.current.data);
       return;
     }
+    if (fallback) {
+      setPeaks(fallback);
+    }
+
     async function run() {
       if (!mediaUrl) {
-        if (fallbackPeaks.length > 0) {
-          const data: { min: number; max: number }[] = [];
-          for (let x = 0; x < w; x++) {
-            const i0 = Math.floor((x / w) * fallbackPeaks.length);
-            const i1 = Math.max(i0 + 1, Math.floor(((x + 1) / w) * fallbackPeaks.length));
-            let mn = 0, mx = 0;
-            for (let i = i0; i < i1 && i < fallbackPeaks.length; i++) { const v = Math.abs(fallbackPeaks[i]); mn = Math.min(mn, -v); mx = Math.max(mx, v); }
-            data.push({ min: mn, max: mx });
-          }
-          if (!cancelled) { setPeaks(data); cacheRef.current = { url: "", data, width: w }; }
-        } else if (!cancelled) setPeaks(null);
+        if (!cancelled) setPeaks(fallback);
         return;
       }
       try {
@@ -298,17 +307,17 @@ const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime
         const total = channel.length;
         const data: { min: number; max: number }[] = new Array(w);
         for (let x = 0; x < w; x++) {
-          const start = Math.floor((x / w) * total);
-          const end = Math.max(start + 1, Math.floor(((x + 1) / w) * total));
+          const startPx = Math.floor((x / w) * total);
+          const endPx = Math.max(startPx + 1, Math.floor(((x + 1) / w) * total));
           let mn = 1, mx = -1;
-          const step = Math.max(1, Math.floor((end - start) / 200));
-          for (let i = start; i < end; i += step) { const v = channel[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+          const step = Math.max(1, Math.floor((endPx - startPx) / 200));
+          for (let i = startPx; i < endPx; i += step) { const v = channel[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
           if (mn === 1 && mx === -1) { mn = 0; mx = 0; }
           data[x] = { min: mn, max: mx };
         }
         if (!cancelled) { cacheRef.current = { url: mediaUrl, data, width: w }; setPeaks(data); }
       } catch {
-        if (!cancelled) setPeaks(null);
+        if (!cancelled) setPeaks((prev) => prev && prev.length > 0 ? prev : fallback);
       } finally {
         if (!cancelled) setLoading(false);
       }

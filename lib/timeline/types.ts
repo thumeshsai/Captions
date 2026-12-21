@@ -75,6 +75,7 @@ export type CaptionAnimation =
   | "slide-up"
   | "slide-down"
   | "fade"
+  | "fade-out"
   | "elastic"
   | "neon-glow"
   | "glitch"
@@ -105,21 +106,19 @@ export type CaptionStylePreset = {
 
 export const CAPTION_ANIMATION_OPTIONS: { value: CaptionAnimation; label: string }[] = [
   { value: "none", label: "None" },
-  { value: "pop-in", label: "Pop In" },
+  { value: "fade", label: "Fade In" },
+  { value: "fade-out", label: "Fade Out" },
+  { value: "pop-in", label: "Pop Up" },
   { value: "bounce", label: "Bounce" },
-  { value: "karaoke-sweep", label: "Karaoke Sweep" },
-  { value: "word-highlight", label: "Word Highlight" },
-  { value: "typewriter", label: "Typewriter" },
   { value: "slide-up", label: "Slide Up" },
   { value: "slide-down", label: "Slide Down" },
-  { value: "fade", label: "Fade" },
+  { value: "scale-in", label: "Scale" },
+  { value: "blur-in", label: "Blur In" },
   { value: "elastic", label: "Elastic" },
+  { value: "typewriter", label: "Word-by-Word Reveal" },
+  { value: "word-highlight", label: "Highlight Transition" },
   { value: "neon-glow", label: "Neon Glow" },
   { value: "glitch", label: "Glitch" },
-  { value: "blur-in", label: "Blur In" },
-  { value: "scale-in", label: "Scale In" },
-  { value: "highlight-box", label: "Highlight Box" },
-  { value: "static", label: "Static" },
   { value: "text-3d", label: "3D Text" },
 ];
 
@@ -157,6 +156,12 @@ export function normalizeCaptionStyleId(value: unknown): CaptionStyleId {
   return "punch-box";
 }
 
+export type CaptionBackgroundStyle =
+  | { type: "none" }
+  | { type: "solid"; color: string }
+  | { type: "gradient"; colors: [string, string]; angleDeg?: number }
+  | { type: "image"; assetId: string; opacity?: number };
+
 export type CaptionSettings = {
   /** Base font size (preset/default). Kept for migration/compat. */
   fontSize: number;
@@ -169,6 +174,15 @@ export type CaptionSettings = {
   wordHighlight: boolean;
   captionStyle: CaptionStyleId;
   animation: CaptionAnimation;
+  /** Optional custom styling (preview + export). */
+  customFontFamily?: string;
+  textColor?: string;
+  outlineColor?: string;
+  outlineWidth?: number;
+  shadowBlur?: number;
+  shadowColor?: string;
+  shadowOffsetY?: number;
+  background?: CaptionBackgroundStyle;
 };
 
 export const CAPTION_STYLE_OPTIONS = CAPTION_STYLE_PRESETS.map((preset) => ({

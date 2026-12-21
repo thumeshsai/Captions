@@ -1,8 +1,8 @@
-﻿
-"use client";
+﻿"use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { renderCaptionFrame, measureCaptionBounds, type CaptionBounds } from "@/lib/render/renderCaptionFrame";
+import { getImageRecord } from "@/lib/captions/assets/imageStore";
 import type { Cue } from "@/lib/subtitles/types";
 import { findActiveCue } from "@/lib/timeline/edit";
 import {
@@ -26,10 +26,32 @@ export function CaptionOverlay({
 }: CaptionOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastBoundsKeyRef = useRef<string>("");
+  const backgroundImageRef = useRef<HTMLImageElement | null>(null);
+  const [bgImageTick, setBgImageTick] = useState(0);
   const active = findActiveCue(cues, timeSec);
   const boundsCue = active ?? cues.find((c) => c.start > timeSec) ?? cues[cues.length - 1] ?? null;
 
-  const fontFamily = CAPTION_FONT_STACK[settings.font] ?? "sans-serif";
+  // Load background image asset (for custom image backgrounds)
+  useEffect(() => {
+    const bg = settings.background;
+    if (!bg || bg.type !== "image" || !bg.assetId) { backgroundImageRef.current = null; return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const rec = await getImageRecord(bg.assetId);
+        if (!rec || cancelled) return;
+        const blob = new Blob([rec.data], { type: rec.mimeType || "image/png" });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { if (!cancelled) { backgroundImageRef.current = img; setBgImageTick((n) => n + 1); } URL.revokeObjectURL(url); };
+        img.onerror = () => { URL.revokeObjectURL(url); };
+        img.src = url;
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [settings.background]);
+
+  const fontFamily = (settings.customFontFamily?.trim() || CAPTION_FONT_STACK[settings.font] || "sans-serif");
 
   // Resolve the actual font-family so canvas text matches the selected font.
   const resolvedFontFamily = useMemo(() => {
@@ -97,6 +119,14 @@ export function CaptionOverlay({
         highlightColor: settings.highlightColor,
         wordHighlight: settings.wordHighlight,
         animation: settings.animation,
+        textColor: settings.textColor,
+        outlineColor: settings.outlineColor,
+        outlineWidth: settings.outlineWidth,
+        shadowBlur: settings.shadowBlur,
+        shadowColor: settings.shadowColor,
+        shadowOffsetY: settings.shadowOffsetY,
+        background: settings.background,
+        backgroundImage: backgroundImageRef.current,
       };
       renderCaptionFrame(ctx, active ?? null, timeSec, style, width, height);
       const measured = measureCaptionBounds(ctx, (active ?? boundsCue)?.text || "Caption", style, width, height);
@@ -119,7 +149,7 @@ export function CaptionOverlay({
     return () => {
       resizeObserver?.disconnect();
     };
-  }, [active, boundsCue, timeSec, settings, resolvedFontFamily, onBounds]);
+  }, [active, boundsCue, timeSec, settings, resolvedFontFamily, onBounds, bgImageTick]);
 
   // Keep canvas mounted so bounds can be reported even when no cue is active.
 
