@@ -63,7 +63,8 @@ export type CaptionStyleId =
   | "terminal-type"
   | "cinema-line"
   | "tight-grotesk"
-  | "telugu-serif";
+  | "telugu-serif"
+  | "festive-gold";
 
 export type CaptionAnimation =
   | "none"
@@ -144,7 +145,8 @@ export const CAPTION_STYLE_PRESETS: CaptionStylePreset[] = [
   { id: "terminal-type", label: "Terminal Type", description: "Monospace terminal with a mint prompt and typing cursor.", group: "Punchline", highlightColor: "#34D399", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", captionBg: "rgba(24,24,27,0.85)", font: "mono", position: "bottom", fontSize: 24, weight: 500, uppercase: false, animation: "typewriter", wordsPerLine: 3 },
   { id: "cinema-line", label: "Cinema Line", description: "Thin white cinematic line with a gentle fade.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 22, weight: 400, uppercase: false, animation: "fade", wordsPerLine: 3 },
   { id: "tight-grotesk", label: "Tight Grotesk", description: "Tight, bold grotesk caption.", group: "Clean", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "spaceGrotesk", position: "bottom", fontSize: 54, weight: 600, uppercase: false, animation: "none", wordsPerLine: 3 },
-  { id: "telugu-serif", label: "Telugu Serif", description: "Native-script Telugu caption style using Noto Serif Telugu.", group: "Telugu", highlightColor: "#FFD166", textColor: "#FFFFFF", activeTextColor: "#FFD166", font: "notoSerifTelugu", position: "bottom", fontSize: 56, weight: 600, uppercase: false, animation: "pop-in", wordsPerLine: 3 },];
+  { id: "telugu-serif", label: "Telugu Serif", description: "Native-script Telugu caption style using Noto Serif Telugu.", group: "Telugu", highlightColor: "#FFD166", textColor: "#FFFFFF", activeTextColor: "#FFD166", font: "notoSerifTelugu", position: "bottom", fontSize: 56, weight: 600, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
+  { id: "festive-gold", label: "Festive Gold", description: "Gold gradient text in a charcoal pill with red active word.", group: "Clean", highlightColor: "#D91E26", textColor: "#C4A478", activeTextColor: "#D91E26", captionBg: "#3B3B3B", font: "montserrat", position: "bottom", fontSize: 28, weight: 600, uppercase: false, animation: "pop-in", wordsPerLine: 3 },];
 
 export const CAPTION_STYLE_PRESET_IDS = CAPTION_STYLE_PRESETS.map((preset) => preset.id) as [CaptionStyleId, ...CaptionStyleId[]];
 

@@ -99,6 +99,14 @@ function Preview({ preset, mode }: { preset: CaptionStylePreset; mode: Transcrib
       </span>
     </span>;
   }
+  if ((id as string) === "festive-gold") {
+    return (
+      <span className={styles.sample} style={{ background: "#3B3B3B", borderRadius: 28, padding: "10px 18px", boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
+        <span style={common({ fontWeight: 600, letterSpacing: "-0.02em", background: "linear-gradient(90deg,#DEC298,#C4A478,#A88961)", WebkitBackgroundClip: "text", color: "transparent" })}>{a} </span>
+        <span style={common({ fontWeight: 600, letterSpacing: "-0.02em", color: "#D91E26" })}>{b}</span>
+      </span>
+    );
+  }
   if (id === "telugu-serif") {
     return <span className={styles.sample}><span style={common({ fontFamily: "var(--font-noto-serif-telugu), var(--font-noto-telugu), serif" })}>{a} </span><span style={common({ color: preset.activeTextColor ?? preset.highlightColor ?? "#FFD166", fontFamily: "var(--font-noto-serif-telugu), var(--font-noto-telugu), serif" })}>{b}</span></span>;
   }

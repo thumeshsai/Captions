@@ -797,6 +797,33 @@ export function renderCaptionFrame(
     const maxY = Math.max(...rects.map(r => r.y + r.h / 2));
     drawCaptionBackground(ctx, style, { x: minX, y: minY, w: maxX - minX, h: maxY - minY });
   }
+  // Festive Gold: charcoal pill container.
+  if ((id as string) === "festive-gold" && rects.length > 0) {
+    const minX = Math.min(...rects.map(r => r.x));
+    const maxX = Math.max(...rects.map(r => r.x + r.w));
+    const minY = Math.min(...rects.map(r => r.y - r.h / 2));
+    const maxY = Math.max(...rects.map(r => r.y + r.h / 2));
+    const padX = fontPxBase * 0.7;
+    const padY = fontPxBase * 0.45;
+    const bx = minX - padX, by = minY - padY, bw = (maxX - minX) + padX * 2, bh = (maxY - minY) + padY * 2;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = style.background?.type === "solid" ? style.background.color : (style.background?.type === "none" ? "transparent" : "#3B3B3B");
+    if (!(style.background?.type === "none")) { drawRoundedRect(ctx, bx, by, bw, bh, 28); ctx.fill(); }
+    ctx.restore();
+    // subtle accent line
+    if (style.background?.type !== "none") {
+      ctx.save();
+      ctx.strokeStyle = "#3E5C2E";
+      ctx.lineWidth = Math.max(2, fontPxBase * 0.06);
+      ctx.globalAlpha *= 0.9;
+      const ly = by + bh - Math.max(3, fontPxBase * 0.1);
+      ctx.beginPath(); ctx.moveTo(bx + 20, ly); ctx.lineTo(bx + bw - 20, ly); ctx.stroke();
+      ctx.restore();
+    }
+  }
   // Draw sliding background/shape for styles that need it.
   if (activeRect && sliding) {
     if (id === "punch-box") {
@@ -999,6 +1026,17 @@ export function renderCaptionFrame(
         const p = clamp01((timeSec - start) / 0.2);
         alpha = p;
         offsetY = (1 - easeOutCubic(p)) * 8;
+      } else if ((id as string) === "festive-gold") {
+        const g = ctx.createLinearGradient(x, y - fontPxBase / 2, x, y + fontPxBase / 2);
+        g.addColorStop(0, "#DEC298");
+        g.addColorStop(0.5, "#C4A478");
+        g.addColorStop(1, "#A88961");
+        fill = isActive ? (style.highlightColor || "#D91E26") : g;
+        stroke = "transparent";
+        strokeW = 0;
+        shadowColor = "rgba(0,0,0,0.20)";
+        shadowBlur = Math.max(1, fontPxBase * 0.04);
+        shadowOffsetY = 1;
       } else if (id === "glow-word") {
         fill = "#FFFFFF";
         if (isActive) {
