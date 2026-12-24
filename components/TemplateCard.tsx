@@ -101,9 +101,9 @@ function Preview({ preset, mode }: { preset: CaptionStylePreset; mode: Transcrib
   }
   if ((id as string) === "festive-gold") {
     return (
-      <span className={styles.sample} style={{ background: "#3B3B3B", borderRadius: 28, padding: "10px 18px", boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
-        <span style={common({ fontWeight: 600, letterSpacing: "-0.02em", background: "linear-gradient(90deg,#DEC298,#C4A478,#A88961)", WebkitBackgroundClip: "text", color: "transparent" })}>{a} </span>
-        <span style={common({ fontWeight: 600, letterSpacing: "-0.02em", color: "#D91E26" })}>{b}</span>
+      <span className={styles.sample}>
+        <span style={common({ fontWeight: 600, letterSpacing: "-0.02em", background: "linear-gradient(180deg,#DEC298,#C4A478 52%,#A88961)", WebkitBackgroundClip: "text", color: "transparent", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.35))" })}>{a} </span>
+        <span style={common({ fontWeight: 600, letterSpacing: "-0.02em", color: "#D91E26", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.35))" })}>{b}</span>
       </span>
     );
   }
