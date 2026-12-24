@@ -38,20 +38,35 @@ export function makeProjectId(): string {
 export function readActiveProject(): ProjectHandoff | null {
   if (typeof window === "undefined") return null;
   if (!storageScope) return null;
-  const parsed = safeParse<unknown>(window.localStorage.getItem(scopedKey(ACTIVE_PROJECT_KEY)));
-  return isProjectHandoff(parsed) ? parsed : null;
+  const key = scopedKey(ACTIVE_PROJECT_KEY);
+  // Per-tab session storage prevents one tab (e.g. sample editor) from hijacking another tab's active project.
+  const sessionParsed = safeParse<unknown>(window.sessionStorage.getItem(key));
+  if (isProjectHandoff(sessionParsed)) return sessionParsed;
+  // One-time migration from legacy shared localStorage key.
+  const legacyParsed = safeParse<unknown>(window.localStorage.getItem(key));
+  if (isProjectHandoff(legacyParsed)) {
+    try { window.sessionStorage.setItem(key, JSON.stringify(legacyParsed)); } catch {}
+    try { window.localStorage.removeItem(key); } catch {}
+    return legacyParsed;
+  }
+  return null;
 }
 
 export function writeActiveProject(project: ProjectHandoff): void {
   if (typeof window === "undefined") return;
   if (!storageScope) return;
-  setLocalStorageSafe(scopedKey(ACTIVE_PROJECT_KEY), JSON.stringify(project));
+  const key = scopedKey(ACTIVE_PROJECT_KEY);
+  try { window.sessionStorage.setItem(key, JSON.stringify(project)); } catch {}
+  // Remove legacy shared key so it cannot leak across tabs.
+  try { window.localStorage.removeItem(key); } catch {}
 }
 
 export function clearActiveProject(): void {
   if (typeof window === "undefined") return;
   if (!storageScope) return;
-  window.localStorage.removeItem(scopedKey(ACTIVE_PROJECT_KEY));
+  const key = scopedKey(ACTIVE_PROJECT_KEY);
+  try { window.sessionStorage.removeItem(key); } catch {}
+  try { window.localStorage.removeItem(key); } catch {}
 }
 
 export function readProjects(): ProjectRecord[] {
@@ -182,16 +197,29 @@ export function removeProjectDraft(projectId: string): void {
 }
 export function writePendingHandoff(project: ProjectHandoff): void {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem("captionstudio.pendingHandoff.v1", JSON.stringify(project));
+  const key = "captionstudio.pendingHandoff.v1";
+  try { window.sessionStorage.setItem(key, JSON.stringify(project)); } catch {}
+  // Clean up legacy shared key.
+  try { window.localStorage.removeItem(key); } catch {}
 }
 
 export function readPendingHandoff(): ProjectHandoff | null {
   if (typeof window === "undefined") return null;
-  const parsed = safeParse<unknown>(window.localStorage.getItem("captionstudio.pendingHandoff.v1"));
-  return isProjectHandoff(parsed) ? parsed : null;
+  const key = "captionstudio.pendingHandoff.v1";
+  const sessionParsed = safeParse<unknown>(window.sessionStorage.getItem(key));
+  if (isProjectHandoff(sessionParsed)) return sessionParsed;
+  const legacyParsed = safeParse<unknown>(window.localStorage.getItem(key));
+  if (isProjectHandoff(legacyParsed)) {
+    try { window.sessionStorage.setItem(key, JSON.stringify(legacyParsed)); } catch {}
+    try { window.localStorage.removeItem(key); } catch {}
+    return legacyParsed;
+  }
+  return null;
 }
 
 export function clearPendingHandoff(): void {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem("captionstudio.pendingHandoff.v1");
+  const key = "captionstudio.pendingHandoff.v1";
+  try { window.sessionStorage.removeItem(key); } catch {}
+  try { window.localStorage.removeItem(key); } catch {}
 }

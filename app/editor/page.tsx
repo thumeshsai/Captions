@@ -542,10 +542,11 @@ function StudioApp() {
     const restoreProject = async () => {
       try {
         let handoff = readActiveProject();
+        // A signed-out "Try in editor" handoff is one-time: drop it even if unused.
+        const pending = readPendingHandoff();
+        if (pending) clearPendingHandoff();
         if (!handoff) {
-          const pending = readPendingHandoff();
           if (pending) {
-            clearPendingHandoff();
             handoff = pending;
             try { writeActiveProject(pending); } catch { /* ignore */ }
           }
@@ -2106,7 +2107,7 @@ function StudioApp() {
   if (isRestoring) return <StudioLoadingShell />;
 
   return (
-    <ProjectStorageScope>
+    <>
       <div style={isExportingVideo ? { filter: "blur(6px)", pointerEvents: "none", userSelect: "none" } : undefined}>
         <EditorShell topBar={topBar} leftPanel={leftPanel} stage={stage} rightPanel={rightPanel} bottomPanel={bottomPanel} />
       </div>
@@ -2130,14 +2131,17 @@ function StudioApp() {
           </div>
         </div>
       ) : null}
-    </ProjectStorageScope>
+    </>
   );
 }
 
 export default function Home() {
   const mounted = useSyncExternalStore(subscribeNoop, getMountedClient, getMountedServer);
   if (!mounted) return <StudioLoadingShell />;
-  return <StudioApp />;
+  // The user scope must be set before StudioApp reads any saved project.
+  return (
+    <ProjectStorageScope>
+      <StudioApp />
+    </ProjectStorageScope>
+  );
 }
-
-
