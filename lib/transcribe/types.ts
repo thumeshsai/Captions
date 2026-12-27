@@ -34,6 +34,8 @@ export type TranscribeOrchestrationOptions = {
   /** Retries after the initial attempt, for retryable errors. Defaults to 2. */
   maxRetries?: number;
   signal?: AbortSignal;
+  /** Reserved generation credit id (required by server for billable generation). */
+  generationId?: string;
   onProgress?: (progress: TranscriptionProgress) => void;
 };
 

@@ -557,6 +557,75 @@ export function renderCaptionFrame(
     return null;
   }
 
+  // Hero Stack: small top context, big hero middle, small bottom context.
+  if (id === "hero-stack") {
+    const words = normalizedWords(cue, preset);
+    const n = words.length;
+    const heroCount = n >= 5 ? 2 : 1;
+    const heroStart = Math.max(0, Math.floor((n - heroCount) / 2));
+    const topText = words.slice(0, heroStart).join(" ");
+    const heroText = words.slice(heroStart, heroStart + heroCount).join(" ");
+    const bottomText = words.slice(heroStart + heroCount).join(" ");
+    const topPx = Math.max(10, fontPxBase * 0.58);
+    const heroPx = Math.max(12, fontPxBase * 1.45);
+    const bottomPx = Math.max(10, fontPxBase * 0.58);
+    const centerY = (style.box?.cy ?? (style.position === "top" ? 0.28 : style.position === "middle" ? 0.54 : 0.72)) * height;
+    const elapsed = Math.max(0, timeSec - cue.start);
+    const topAlpha = clamp01(elapsed / 0.18);
+    const heroT = clamp01((elapsed - 0.06) / 0.18);
+    const bottomAlpha = clamp01((elapsed - 0.12) / 0.18);
+    const heroScale = 0.9 + 0.1 * easeOutCubic(heroT);
+    const heroAlpha = heroT;
+
+    if (style.background && style.background.type !== "none") {
+      ctx.font = `800 ${heroPx}px ${fontFamily}`;
+      const bw = Math.min(width * 0.86, ctx.measureText(heroText).width);
+      ctx.font = `600 ${topPx}px ${fontFamily}`;
+      const tw = ctx.measureText(topText).width;
+      ctx.font = `600 ${bottomPx}px ${fontFamily}`;
+      const btw = ctx.measureText(bottomText).width;
+      const w = Math.max(bw, tw, btw);
+      const h = topPx * 0.9 + heroPx * 1.15 + bottomPx * 0.9;
+      drawCaptionBackground(ctx, style, { x: cx * width - w / 2, y: centerY - heroPx * 0.75, w, h });
+    }
+
+    if (topText) {
+      ctx.save();
+      ctx.font = `600 ${topPx}px ${fontFamily}`;
+      const tw = ctx.measureText(topText).width;
+      ctx.globalAlpha *= topAlpha;
+      drawToken(ctx, topText, cx * width - tw / 2, centerY - heroPx * 0.62, withUser(style, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: topPx * 0.08, shadowOffsetY: 1, alpha: 1 }));
+      ctx.restore();
+    }
+
+    if (heroText) {
+      ctx.save();
+      const heroWeight = 800;
+      const fitted = fitFontSize(ctx, heroText, heroWeight, fontFamily, width * 0.86, heroPx, Math.max(14, heroPx * 0.55));
+      ctx.font = `${heroWeight} ${fitted}px ${fontFamily}`;
+      const hw = ctx.measureText(heroText).width;
+      ctx.globalAlpha *= heroAlpha;
+      const heroCy = centerY + fitted * 0.05;
+      ctx.translate(cx * width, heroCy);
+      ctx.scale(heroScale, heroScale);
+      ctx.translate(-cx * width, -heroCy);
+      drawToken(ctx, heroText, cx * width - hw / 2, heroCy, withUser(style, { fill: style.highlightColor || "#FACC15", stroke: "rgba(0,0,0,0.25)", strokeWidth: Math.max(1, fitted * 0.02), shadowColor: "rgba(0,0,0,0.55)", shadowBlur: fitted * 0.1, shadowOffsetY: Math.max(2, fitted * 0.04) }));
+      ctx.restore();
+    }
+
+    if (bottomText) {
+      ctx.save();
+      ctx.font = `600 ${bottomPx}px ${fontFamily}`;
+      const bw = ctx.measureText(bottomText).width;
+      ctx.globalAlpha *= bottomAlpha;
+      drawToken(ctx, bottomText, cx * width - bw / 2, centerY + heroPx * 0.72, withUser(style, { fill: "#FFFFFF", shadowColor: "rgba(0,0,0,0.5)", shadowBlur: bottomPx * 0.08, shadowOffsetY: 1, alpha: 1 }));
+      ctx.restore();
+    }
+
+    ctx.restore();
+    return null;
+  }
+
   // Hero line: split cue into top context and hero (last 1-2 words).
   if (id === "hero-line") {
     const words = normalizedWords(cue, preset);

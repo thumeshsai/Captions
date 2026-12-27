@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { Upload } from "lucide-react";
@@ -20,8 +21,8 @@ import { AuthPromptModal } from "@/components/AuthPromptModal";
 import styles from "./Dashboard.module.css";
 
 const ACCEPT = "video/*,audio/*,.mp4,.mov,.m4v,.webm,.mkv,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac";
-const HERO_VIDEO = "/samples/Native.mp4";
-const HERO_POSTER = "/samples/optimized/Native-poster.jpg";
+const HERO_VIDEO = "/samples/native-dialogue111.mp4";
+const HERO_POSTER = "/samples/optimized/native-dialogue111-poster.jpg";
 
 export function DashboardHome() {
   const router = useRouter();
@@ -34,35 +35,24 @@ export function DashboardHome() {
   const [isProbing, setIsProbing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
-  const [heroSrc, setHeroSrc] = useState<string | undefined>(undefined);
+  // Load the first visible dashboard preview immediately (no hover-only delay).
+  const [heroSrc] = useState<string>(HERO_VIDEO);
+  const [videoReady, setVideoReady] = useState(false);
   const [shouldPlayHero, setShouldPlayHero] = useState(false);
 
   useEffect(() => {
-    const card = cardRef.current;
-    if (!card) return;
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
-
-    // Poster-first: do not auto-download the hero video. Load only on intent.
-    const load = () => {
-      setHeroSrc((prev) => prev ?? HERO_VIDEO);
-      setShouldPlayHero(true);
-    };
-
-    card.addEventListener("pointerenter", load, { once: true });
-    card.addEventListener("focusin", load);
-    return () => {
-      card.removeEventListener("pointerenter", load);
-      card.removeEventListener("focusin", load);
-    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- enable playback after mount when motion is allowed
+    setShouldPlayHero(true);
   }, []);
 
   useEffect(() => {
     const v = videoRef.current;
-    if (!v || !heroSrc || !shouldPlayHero) return;
+    if (!v || !shouldPlayHero || !videoReady) return;
     const p = v.play();
     if (p && typeof p.catch === "function") p.catch(() => {});
-  }, [heroSrc, shouldPlayHero]);
+  }, [shouldPlayHero, videoReady]);
 
   const requireAuth = () => {
     if (isSignedIn) return true;
@@ -71,10 +61,7 @@ export function DashboardHome() {
   };
 
   const ensureHeroLoaded = () => {
-    if (!heroSrc) {
-      setHeroSrc(HERO_VIDEO);
-      setShouldPlayHero(true);
-    }
+    // Video is already loaded for the first visible preview.
   };
 
   const openPicker = () => {
@@ -186,13 +173,13 @@ export function DashboardHome() {
               if (file) void handleFile(file);
             }}
           />
-          {!heroSrc ? (
-            <img
+          {HERO_POSTER ? (
+            <Image
               src={HERO_POSTER}
               alt=""
               className={styles.uploadCardVideo}
-              fetchPriority="high"
-              decoding="async"
+              fill
+              priority
               aria-hidden="true"
             />
           ) : null}
@@ -200,14 +187,16 @@ export function DashboardHome() {
             ref={videoRef}
             className={styles.uploadCardVideo}
             src={heroSrc}
-            poster={HERO_POSTER}
-            autoPlay={Boolean(heroSrc)}
+            poster={HERO_POSTER || undefined}
+            autoPlay={false}
             muted
             loop
             playsInline
-            preload="none"
+            preload="metadata"
+            onLoadedData={() => setVideoReady(true)}
             aria-hidden="true"
             tabIndex={-1}
+            style={{ opacity: videoReady ? 1 : 0, transition: "opacity 220ms ease" }}
           />
           <div className={styles.uploadCardOverlay} aria-hidden="true" />
           <div className={styles.uploadCardBottom}>

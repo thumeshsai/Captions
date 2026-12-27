@@ -1,1501 +1,678 @@
 {
   "items": [
     {
-      "text": "Hey guys, this evening I and Mouli bro went to eat Bobbatlu neatly. As soon as that was done, we went aside and neatly had a Kova Badam milk too. These two are done, but since there should be something for evening snacks, first we will have a plate of Ponganalu. After that, we ordered a plate of Akukuru Dosa and finished it. After these two, we will have a plate of Uggani Bajji too. Finally, after all these, we went to eat a plate of Panipuri, and since that wasn't enough, we are eating a plate of Masala Puri too. Just then, Jayaram anna called and asked what we are doing, saying that we are wandering for food, tell us a good place.",
+      "text": "This is what I have",
       "start": 0,
-      "end": 25
+      "end": 1.1719849246231155
     },
     {
-      "text": "He said he would come and take us, and he took us to a place. Here, we ate a lot of our favorite food. The top was full, but we immediately ordered coconut water and had it. After coming outside, we finished two pulchas for dessert. After that, our bro's Little Hearts movie is coming out, right? So, we bought two baskets of Little Hearts and left while eating. You watch the Little Hearts movie and chill out, man.",
-      "start": 25,
-      "end": 43.12
+      "text": "been wanting for 360",
+      "start": 1.1719849246231155,
+      "end": 2.405653266331658
+    },
+    {
+      "text": "days, freedom. But",
+      "start": 2.405653266331658,
+      "end": 3.5159547738693466
+    },
+    {
+      "text": "at the moment when",
+      "start": 3.5159547738693466,
+      "end": 4.626256281407035
+    },
+    {
+      "text": "life is completely",
+      "start": 4.626256281407035,
+      "end": 5.736557788944724
+    },
+    {
+      "text": "dissolving like",
+      "start": 5.736557788944724,
+      "end": 6.661809045226131
+    },
+    {
+      "text": "this, what can take",
+      "start": 6.661809045226131,
+      "end": 7.833793969849246
+    },
+    {
+      "text": "us with us is the",
+      "start": 7.833793969849246,
+      "end": 8.882412060301508
+    },
+    {
+      "text": "moment that has",
+      "start": 8.882412060301508,
+      "end": 9.807663316582914
+    },
+    {
+      "text": "passed. That's why",
+      "start": 9.807663316582914,
+      "end": 10.917964824120602
+    },
+    {
+      "text": "we should laugh as",
+      "start": 10.917964824120602,
+      "end": 12.02826633165829
+    },
+    {
+      "text": "much as possible,",
+      "start": 12.02826633165829,
+      "end": 13.076884422110552
+    },
+    {
+      "text": "cry to our heart's",
+      "start": 13.076884422110552,
+      "end": 14.18718592964824
+    },
+    {
+      "text": "content, win, run,",
+      "start": 14.18718592964824,
+      "end": 15.297487437185929
+    },
+    {
+      "text": "fall, and rise. We",
+      "start": 15.297487437185929,
+      "end": 16.407788944723617
+    },
+    {
+      "text": "should experience as",
+      "start": 16.407788944723617,
+      "end": 17.64145728643216
+    },
+    {
+      "text": "many good and bad",
+      "start": 17.64145728643216,
+      "end": 18.690075376884423
+    },
+    {
+      "text": "experiences as",
+      "start": 18.690075376884423,
+      "end": 19.553643216080403
+    },
+    {
+      "text": "possible. Because",
+      "start": 19.553643216080403,
+      "end": 20.602261306532665
+    },
+    {
+      "text": "experiences are",
+      "start": 20.602261306532665,
+      "end": 21.52751256281407
+    },
+    {
+      "text": "memories, memories",
+      "start": 21.52751256281407,
+      "end": 22.63781407035176
+    },
+    {
+      "text": "are stories, and",
+      "start": 22.63781407035176,
+      "end": 23.624748743718595
+    },
+    {
+      "text": "stories are us.",
+      "start": 23.624748743718595,
+      "end": 24.55
     }
   ],
   "cues": [
     {
       "id": "cue-1",
       "start": 0,
-      "end": 0.5785123966942148,
-      "text": "Hey guys, this",
+      "end": 1.1719849246231155,
+      "text": "This is what I have",
       "words": [
         {
-          "text": "Hey",
+          "text": "This",
           "start": 0,
-          "end": 0.145
+          "end": 0.313
         },
         {
-          "text": "guys,",
-          "start": 0.145,
-          "end": 0.386
+          "text": "is",
+          "start": 0.313,
+          "end": 0.469
         },
         {
-          "text": "this",
-          "start": 0.386,
-          "end": 0.579
+          "text": "what",
+          "start": 0.469,
+          "end": 0.781
+        },
+        {
+          "text": "I",
+          "start": 0.781,
+          "end": 0.859
+        },
+        {
+          "text": "have",
+          "start": 0.859,
+          "end": 1.172
         }
       ]
     },
     {
       "id": "cue-2",
-      "start": 0.5785123966942148,
-      "end": 1.3636363636363638,
-      "text": "evening I and Mouli",
+      "start": 1.1719849246231155,
+      "end": 2.405653266331658,
+      "text": "been wanting for 360",
       "words": [
         {
-          "text": "evening",
-          "start": 0.579,
-          "end": 0.922
+          "text": "been",
+          "start": 1.172,
+          "end": 1.462
         },
         {
-          "text": "I",
-          "start": 0.922,
-          "end": 0.971
+          "text": "wanting",
+          "start": 1.462,
+          "end": 1.97
         },
         {
-          "text": "and",
-          "start": 0.971,
-          "end": 1.118
+          "text": "for",
+          "start": 1.97,
+          "end": 2.188
         },
         {
-          "text": "Mouli",
-          "start": 1.118,
-          "end": 1.364
+          "text": "360",
+          "start": 2.188,
+          "end": 2.406
         }
       ]
     },
     {
       "id": "cue-3",
-      "start": 1.3636363636363638,
-      "end": 1.9834710743801653,
-      "text": "bro went to eat",
+      "start": 2.405653266331658,
+      "end": 3.5159547738693466,
+      "text": "days, freedom. But",
       "words": [
         {
-          "text": "bro",
-          "start": 1.364,
-          "end": 1.519
+          "text": "days,",
+          "start": 2.406,
+          "end": 2.753
         },
         {
-          "text": "went",
-          "start": 1.519,
-          "end": 1.725
+          "text": "freedom.",
+          "start": 2.753,
+          "end": 3.308
         },
         {
-          "text": "to",
-          "start": 1.725,
-          "end": 1.829
-        },
-        {
-          "text": "eat",
-          "start": 1.829,
-          "end": 1.983
+          "text": "But",
+          "start": 3.308,
+          "end": 3.516
         }
       ]
     },
     {
       "id": "cue-4",
-      "start": 1.9834710743801653,
-      "end": 2.768595041322314,
-      "text": "Bobbatlu neatly. As",
+      "start": 3.5159547738693466,
+      "end": 4.626256281407035,
+      "text": "at the moment when",
       "words": [
         {
-          "text": "Bobbatlu",
-          "start": 1.983,
-          "end": 2.353
+          "text": "at",
+          "start": 3.516,
+          "end": 3.664
         },
         {
-          "text": "neatly.",
-          "start": 2.353,
-          "end": 2.676
+          "text": "the",
+          "start": 3.664,
+          "end": 3.886
         },
         {
-          "text": "As",
-          "start": 2.676,
-          "end": 2.769
+          "text": "moment",
+          "start": 3.886,
+          "end": 4.33
+        },
+        {
+          "text": "when",
+          "start": 4.33,
+          "end": 4.626
         }
       ]
     },
     {
       "id": "cue-5",
-      "start": 2.768595041322314,
-      "end": 3.4297520661157024,
-      "text": "soon as that was",
+      "start": 4.626256281407035,
+      "end": 5.736557788944724,
+      "text": "life is completely",
       "words": [
         {
-          "text": "soon",
-          "start": 2.769,
-          "end": 2.972
+          "text": "life",
+          "start": 4.626,
+          "end": 4.904
         },
         {
-          "text": "as",
-          "start": 2.972,
-          "end": 3.074
+          "text": "is",
+          "start": 4.904,
+          "end": 5.043
         },
         {
-          "text": "that",
-          "start": 3.074,
-          "end": 3.277
-        },
-        {
-          "text": "was",
-          "start": 3.277,
-          "end": 3.43
+          "text": "completely",
+          "start": 5.043,
+          "end": 5.737
         }
       ]
     },
     {
       "id": "cue-6",
-      "start": 3.4297520661157024,
-      "end": 4.214876033057851,
-      "text": "done, we went aside",
+      "start": 5.736557788944724,
+      "end": 6.661809045226131,
+      "text": "dissolving like",
       "words": [
         {
-          "text": "done,",
-          "start": 3.43,
-          "end": 3.675
+          "text": "dissolving",
+          "start": 5.737,
+          "end": 6.397
         },
         {
-          "text": "we",
-          "start": 3.675,
-          "end": 3.773
-        },
-        {
-          "text": "went",
-          "start": 3.773,
-          "end": 3.97
-        },
-        {
-          "text": "aside",
-          "start": 3.97,
-          "end": 4.215
+          "text": "like",
+          "start": 6.397,
+          "end": 6.662
         }
       ]
     },
     {
       "id": "cue-7",
-      "start": 4.214876033057851,
-      "end": 4.87603305785124,
-      "text": "and neatly had a",
+      "start": 6.661809045226131,
+      "end": 7.833793969849246,
+      "text": "this, what can take",
       "words": [
         {
-          "text": "and",
-          "start": 4.215,
-          "end": 4.367
+          "text": "this,",
+          "start": 6.662,
+          "end": 7.028
         },
         {
-          "text": "neatly",
-          "start": 4.367,
-          "end": 4.673
+          "text": "what",
+          "start": 7.028,
+          "end": 7.321
         },
         {
-          "text": "had",
-          "start": 4.673,
-          "end": 4.825
+          "text": "can",
+          "start": 7.321,
+          "end": 7.541
         },
         {
-          "text": "a",
-          "start": 4.825,
-          "end": 4.876
+          "text": "take",
+          "start": 7.541,
+          "end": 7.834
         }
       ]
     },
     {
       "id": "cue-8",
-      "start": 4.87603305785124,
-      "end": 5.702479338842975,
-      "text": "Kova Badam milk too.",
+      "start": 7.833793969849246,
+      "end": 8.882412060301508,
+      "text": "us with us is the",
       "words": [
         {
-          "text": "Kova",
-          "start": 4.876,
-          "end": 5.07
+          "text": "us",
+          "start": 7.834,
+          "end": 7.995
         },
         {
-          "text": "Badam",
-          "start": 5.07,
-          "end": 5.314
+          "text": "with",
+          "start": 7.995,
+          "end": 8.318
         },
         {
-          "text": "milk",
-          "start": 5.314,
-          "end": 5.508
+          "text": "us",
+          "start": 8.318,
+          "end": 8.479
         },
         {
-          "text": "too.",
-          "start": 5.508,
-          "end": 5.702
+          "text": "is",
+          "start": 8.479,
+          "end": 8.64
+        },
+        {
+          "text": "the",
+          "start": 8.64,
+          "end": 8.882
         }
       ]
     },
     {
       "id": "cue-9",
-      "start": 5.702479338842975,
-      "end": 6.487603305785124,
-      "text": "These two are done,",
+      "start": 8.882412060301508,
+      "end": 9.807663316582914,
+      "text": "moment that has",
       "words": [
         {
-          "text": "These",
-          "start": 5.702,
-          "end": 5.948
+          "text": "moment",
+          "start": 8.882,
+          "end": 9.309
         },
         {
-          "text": "two",
-          "start": 5.948,
-          "end": 6.095
+          "text": "that",
+          "start": 9.309,
+          "end": 9.594
         },
         {
-          "text": "are",
-          "start": 6.095,
-          "end": 6.242
-        },
-        {
-          "text": "done,",
-          "start": 6.242,
-          "end": 6.488
+          "text": "has",
+          "start": 9.594,
+          "end": 9.808
         }
       ]
     },
     {
       "id": "cue-10",
-      "start": 6.487603305785124,
-      "end": 7.107438016528926,
-      "text": "but since there",
+      "start": 9.807663316582914,
+      "end": 10.917964824120602,
+      "text": "passed. That's why",
       "words": [
         {
-          "text": "but",
-          "start": 6.488,
-          "end": 6.631
+          "text": "passed.",
+          "start": 9.808,
+          "end": 10.293
         },
         {
-          "text": "since",
-          "start": 6.631,
-          "end": 6.869
+          "text": "That's",
+          "start": 10.293,
+          "end": 10.71
         },
         {
-          "text": "there",
-          "start": 6.869,
-          "end": 7.107
+          "text": "why",
+          "start": 10.71,
+          "end": 10.918
         }
       ]
     },
     {
       "id": "cue-11",
-      "start": 7.107438016528926,
-      "end": 7.892561983471075,
-      "text": "should be something",
+      "start": 10.917964824120602,
+      "end": 12.02826633165829,
+      "text": "we should laugh as",
       "words": [
         {
+          "text": "we",
+          "start": 10.918,
+          "end": 11.066
+        },
+        {
           "text": "should",
-          "start": 7.107,
-          "end": 7.385
+          "start": 11.066,
+          "end": 11.51
         },
         {
-          "text": "be",
-          "start": 7.385,
-          "end": 7.477
+          "text": "laugh",
+          "start": 11.51,
+          "end": 11.88
         },
         {
-          "text": "something",
-          "start": 7.477,
-          "end": 7.893
+          "text": "as",
+          "start": 11.88,
+          "end": 12.028
         }
       ]
     },
     {
       "id": "cue-12",
-      "start": 7.892561983471075,
-      "end": 8.677685950413224,
-      "text": "for evening snacks,",
+      "start": 12.02826633165829,
+      "end": 13.076884422110552,
+      "text": "much as possible,",
       "words": [
         {
-          "text": "for",
-          "start": 7.893,
-          "end": 8.031
+          "text": "much",
+          "start": 12.028,
+          "end": 12.308
         },
         {
-          "text": "evening",
-          "start": 8.031,
-          "end": 8.354
+          "text": "as",
+          "start": 12.308,
+          "end": 12.448
         },
         {
-          "text": "snacks,",
-          "start": 8.354,
-          "end": 8.678
+          "text": "possible,",
+          "start": 12.448,
+          "end": 13.077
         }
       ]
     },
     {
       "id": "cue-13",
-      "start": 8.677685950413224,
-      "end": 9.50413223140496,
-      "text": "first we will have a",
+      "start": 13.076884422110552,
+      "end": 14.18718592964824,
+      "text": "cry to our heart's",
       "words": [
         {
-          "text": "first",
-          "start": 8.678,
-          "end": 8.936
+          "text": "cry",
+          "start": 13.077,
+          "end": 13.299
         },
         {
-          "text": "we",
-          "start": 8.936,
-          "end": 9.039
+          "text": "to",
+          "start": 13.299,
+          "end": 13.447
         },
         {
-          "text": "will",
-          "start": 9.039,
-          "end": 9.246
+          "text": "our",
+          "start": 13.447,
+          "end": 13.669
         },
         {
-          "text": "have",
-          "start": 9.246,
-          "end": 9.452
-        },
-        {
-          "text": "a",
-          "start": 9.452,
-          "end": 9.504
+          "text": "heart's",
+          "start": 13.669,
+          "end": 14.187
         }
       ]
     },
     {
       "id": "cue-14",
-      "start": 9.50413223140496,
-      "end": 10.289256198347108,
-      "text": "plate of Ponganalu.",
+      "start": 14.18718592964824,
+      "end": 15.297487437185929,
+      "text": "content, win, run,",
       "words": [
         {
-          "text": "plate",
-          "start": 9.504,
-          "end": 9.735
+          "text": "content,",
+          "start": 14.187,
+          "end": 14.742
         },
         {
-          "text": "of",
-          "start": 9.735,
-          "end": 9.827
+          "text": "win,",
+          "start": 14.742,
+          "end": 15.02
         },
         {
-          "text": "Ponganalu.",
-          "start": 9.827,
-          "end": 10.289
+          "text": "run,",
+          "start": 15.02,
+          "end": 15.297
         }
       ]
     },
     {
       "id": "cue-15",
-      "start": 10.289256198347108,
-      "end": 10.867768595041323,
-      "text": "After that, we",
+      "start": 15.297487437185929,
+      "end": 16.407788944723617,
+      "text": "fall, and rise. We",
       "words": [
         {
-          "text": "After",
-          "start": 10.289,
-          "end": 10.53
+          "text": "fall,",
+          "start": 15.297,
+          "end": 15.668
         },
         {
-          "text": "that,",
-          "start": 10.53,
-          "end": 10.771
+          "text": "and",
+          "start": 15.668,
+          "end": 15.89
         },
         {
-          "text": "we",
-          "start": 10.771,
-          "end": 10.868
+          "text": "rise.",
+          "start": 15.89,
+          "end": 16.26
+        },
+        {
+          "text": "We",
+          "start": 16.26,
+          "end": 16.408
         }
       ]
     },
     {
       "id": "cue-16",
-      "start": 10.867768595041323,
-      "end": 11.611570247933885,
-      "text": "ordered a plate of",
+      "start": 16.407788944723617,
+      "end": 17.64145728643216,
+      "text": "should experience as",
       "words": [
         {
-          "text": "ordered",
-          "start": 10.868,
-          "end": 11.215
+          "text": "should",
+          "start": 16.408,
+          "end": 16.819
         },
         {
-          "text": "a",
-          "start": 11.215,
-          "end": 11.264
+          "text": "experience",
+          "start": 16.819,
+          "end": 17.504
         },
         {
-          "text": "plate",
-          "start": 11.264,
-          "end": 11.512
-        },
-        {
-          "text": "of",
-          "start": 11.512,
-          "end": 11.612
+          "text": "as",
+          "start": 17.504,
+          "end": 17.641
         }
       ]
     },
     {
       "id": "cue-17",
-      "start": 11.611570247933885,
-      "end": 12.272727272727273,
-      "text": "Akukuru Dosa and",
+      "start": 17.64145728643216,
+      "end": 18.690075376884423,
+      "text": "many good and bad",
       "words": [
         {
-          "text": "Akukuru",
-          "start": 11.612,
-          "end": 11.942
+          "text": "many",
+          "start": 17.641,
+          "end": 17.941
         },
         {
-          "text": "Dosa",
-          "start": 11.942,
-          "end": 12.131
+          "text": "good",
+          "start": 17.941,
+          "end": 18.241
         },
         {
           "text": "and",
-          "start": 12.131,
-          "end": 12.273
+          "start": 18.241,
+          "end": 18.465
+        },
+        {
+          "text": "bad",
+          "start": 18.465,
+          "end": 18.69
         }
       ]
     },
     {
       "id": "cue-18",
-      "start": 12.272727272727273,
-      "end": 13.016528925619836,
-      "text": "finished it. After",
+      "start": 18.690075376884423,
+      "end": 19.553643216080403,
+      "text": "experiences as",
       "words": [
         {
-          "text": "finished",
-          "start": 12.273,
-          "end": 12.645
+          "text": "experiences",
+          "start": 18.69,
+          "end": 19.421
         },
         {
-          "text": "it.",
-          "start": 12.645,
-          "end": 12.784
-        },
-        {
-          "text": "After",
-          "start": 12.784,
-          "end": 13.017
+          "text": "as",
+          "start": 19.421,
+          "end": 19.554
         }
       ]
     },
     {
       "id": "cue-19",
-      "start": 13.016528925619836,
-      "end": 13.760330578512399,
-      "text": "these two, we will",
+      "start": 19.553643216080403,
+      "end": 20.602261306532665,
+      "text": "possible. Because",
       "words": [
         {
-          "text": "these",
-          "start": 13.017,
-          "end": 13.264
+          "text": "possible.",
+          "start": 19.554,
+          "end": 20.143
         },
         {
-          "text": "two,",
-          "start": 13.264,
-          "end": 13.463
-        },
-        {
-          "text": "we",
-          "start": 13.463,
-          "end": 13.562
-        },
-        {
-          "text": "will",
-          "start": 13.562,
-          "end": 13.76
+          "text": "Because",
+          "start": 20.143,
+          "end": 20.602
         }
       ]
     },
     {
       "id": "cue-20",
-      "start": 13.760330578512399,
-      "end": 14.380165289256201,
-      "text": "have a plate of",
+      "start": 20.602261306532665,
+      "end": 21.52751256281407,
+      "text": "experiences are",
       "words": [
         {
-          "text": "have",
-          "start": 13.76,
-          "end": 13.967
+          "text": "experiences",
+          "start": 20.602,
+          "end": 21.329
         },
         {
-          "text": "a",
-          "start": 13.967,
-          "end": 14.019
-        },
-        {
-          "text": "plate",
-          "start": 14.019,
-          "end": 14.277
-        },
-        {
-          "text": "of",
-          "start": 14.277,
-          "end": 14.38
+          "text": "are",
+          "start": 21.329,
+          "end": 21.528
         }
       ]
     },
     {
       "id": "cue-21",
-      "start": 14.380165289256201,
-      "end": 15.082644628099176,
-      "text": "Uggani Bajji too.",
+      "start": 21.52751256281407,
+      "end": 22.63781407035176,
+      "text": "memories, memories",
       "words": [
         {
-          "text": "Uggani",
-          "start": 14.38,
-          "end": 14.661
+          "text": "memories,",
+          "start": 21.528,
+          "end": 22.115
         },
         {
-          "text": "Bajji",
-          "start": 14.661,
-          "end": 14.895
-        },
-        {
-          "text": "too.",
-          "start": 14.895,
-          "end": 15.083
+          "text": "memories",
+          "start": 22.115,
+          "end": 22.638
         }
       ]
     },
     {
       "id": "cue-22",
-      "start": 15.082644628099176,
-      "end": 15.826446280991739,
-      "text": "Finally, after all",
+      "start": 22.63781407035176,
+      "end": 23.624748743718595,
+      "text": "are stories, and",
       "words": [
         {
-          "text": "Finally,",
-          "start": 15.083,
-          "end": 15.455
+          "text": "are",
+          "start": 22.638,
+          "end": 22.849
         },
         {
-          "text": "after",
-          "start": 15.455,
-          "end": 15.687
+          "text": "stories,",
+          "start": 22.849,
+          "end": 23.413
         },
         {
-          "text": "all",
-          "start": 15.687,
-          "end": 15.826
+          "text": "and",
+          "start": 23.413,
+          "end": 23.625
         }
       ]
     },
     {
       "id": "cue-23",
-      "start": 15.826446280991739,
-      "end": 16.528925619834713,
-      "text": "these, we went to",
+      "start": 23.624748743718595,
+      "end": 24.55,
+      "text": "stories are us.",
       "words": [
         {
-          "text": "these,",
-          "start": 15.826,
-          "end": 16.128
-        },
-        {
-          "text": "we",
-          "start": 16.128,
-          "end": 16.228
-        },
-        {
-          "text": "went",
-          "start": 16.228,
-          "end": 16.429
-        },
-        {
-          "text": "to",
-          "start": 16.429,
-          "end": 16.529
-        }
-      ]
-    },
-    {
-      "id": "cue-24",
-      "start": 16.528925619834713,
-      "end": 17.107438016528928,
-      "text": "eat a plate of",
-      "words": [
-        {
-          "text": "eat",
-          "start": 16.529,
-          "end": 16.687
-        },
-        {
-          "text": "a",
-          "start": 16.687,
-          "end": 16.739
-        },
-        {
-          "text": "plate",
-          "start": 16.739,
-          "end": 17.002
-        },
-        {
-          "text": "of",
-          "start": 17.002,
-          "end": 17.107
-        }
-      ]
-    },
-    {
-      "id": "cue-25",
-      "start": 17.107438016528928,
-      "end": 17.892561983471076,
-      "text": "Panipuri, and since",
-      "words": [
-        {
-          "text": "Panipuri,",
-          "start": 17.107,
-          "end": 17.523
-        },
-        {
-          "text": "and",
-          "start": 17.523,
-          "end": 17.662
-        },
-        {
-          "text": "since",
-          "start": 17.662,
-          "end": 17.893
-        }
-      ]
-    },
-    {
-      "id": "cue-26",
-      "start": 17.892561983471076,
-      "end": 18.677685950413224,
-      "text": "that wasn't enough,",
-      "words": [
-        {
-          "text": "that",
-          "start": 17.893,
-          "end": 18.077
-        },
-        {
-          "text": "wasn't",
-          "start": 18.077,
-          "end": 18.354
-        },
-        {
-          "text": "enough,",
-          "start": 18.354,
-          "end": 18.678
-        }
-      ]
-    },
-    {
-      "id": "cue-27",
-      "start": 18.677685950413224,
-      "end": 19.297520661157026,
-      "text": "we are eating a",
-      "words": [
-        {
-          "text": "we",
-          "start": 18.678,
-          "end": 18.781
+          "text": "stories",
+          "start": 23.625,
+          "end": 24.123
         },
         {
           "text": "are",
-          "start": 18.781,
-          "end": 18.936
+          "start": 24.123,
+          "end": 24.336
         },
         {
-          "text": "eating",
-          "start": 18.936,
-          "end": 19.246
-        },
-        {
-          "text": "a",
-          "start": 19.246,
-          "end": 19.298
-        }
-      ]
-    },
-    {
-      "id": "cue-28",
-      "start": 19.297520661157026,
-      "end": 20.123966942148762,
-      "text": "plate of Masala Puri",
-      "words": [
-        {
-          "text": "plate",
-          "start": 19.298,
-          "end": 19.541
-        },
-        {
-          "text": "of",
-          "start": 19.541,
-          "end": 19.638
-        },
-        {
-          "text": "Masala",
-          "start": 19.638,
-          "end": 19.93
-        },
-        {
-          "text": "Puri",
-          "start": 19.93,
-          "end": 20.124
-        }
-      ]
-    },
-    {
-      "id": "cue-29",
-      "start": 20.123966942148762,
-      "end": 20.743801652892564,
-      "text": "too. Just then,",
-      "words": [
-        {
-          "text": "too.",
-          "start": 20.124,
-          "end": 20.315
-        },
-        {
-          "text": "Just",
-          "start": 20.315,
-          "end": 20.505
-        },
-        {
-          "text": "then,",
-          "start": 20.505,
-          "end": 20.744
-        }
-      ]
-    },
-    {
-      "id": "cue-30",
-      "start": 20.743801652892564,
-      "end": 21.528925619834713,
-      "text": "Jayaram anna called",
-      "words": [
-        {
-          "text": "Jayaram",
-          "start": 20.744,
-          "end": 21.067
-        },
-        {
-          "text": "anna",
-          "start": 21.067,
-          "end": 21.252
-        },
-        {
-          "text": "called",
-          "start": 21.252,
-          "end": 21.529
-        }
-      ]
-    },
-    {
-      "id": "cue-31",
-      "start": 21.528925619834713,
-      "end": 22.231404958677686,
-      "text": "and asked what we",
-      "words": [
-        {
-          "text": "and",
-          "start": 21.529,
-          "end": 21.679
-        },
-        {
-          "text": "asked",
-          "start": 21.679,
-          "end": 21.93
-        },
-        {
-          "text": "what",
-          "start": 21.93,
-          "end": 22.131
-        },
-        {
-          "text": "we",
-          "start": 22.131,
-          "end": 22.231
-        }
-      ]
-    },
-    {
-      "id": "cue-32",
-      "start": 22.231404958677686,
-      "end": 22.93388429752066,
-      "text": "are doing, saying",
-      "words": [
-        {
-          "text": "are",
-          "start": 22.231,
-          "end": 22.372
-        },
-        {
-          "text": "doing,",
-          "start": 22.372,
-          "end": 22.653
-        },
-        {
-          "text": "saying",
-          "start": 22.653,
-          "end": 22.934
-        }
-      ]
-    },
-    {
-      "id": "cue-33",
-      "start": 22.93388429752066,
-      "end": 23.388429752066113,
-      "text": "that we are",
-      "words": [
-        {
-          "text": "that",
-          "start": 22.934,
-          "end": 23.136
-        },
-        {
-          "text": "we",
-          "start": 23.136,
-          "end": 23.237
-        },
-        {
-          "text": "are",
-          "start": 23.237,
-          "end": 23.388
-        }
-      ]
-    },
-    {
-      "id": "cue-34",
-      "start": 23.388429752066113,
-      "end": 24.17355371900826,
-      "text": "wandering for food,",
-      "words": [
-        {
-          "text": "wandering",
-          "start": 23.388,
-          "end": 23.804
-        },
-        {
-          "text": "for",
-          "start": 23.804,
-          "end": 23.943
-        },
-        {
-          "text": "food,",
-          "start": 23.943,
-          "end": 24.174
-        }
-      ]
-    },
-    {
-      "id": "cue-35",
-      "start": 24.17355371900826,
-      "end": 24.752066115702476,
-      "text": "tell us a good",
-      "words": [
-        {
-          "text": "tell",
-          "start": 24.174,
-          "end": 24.384
-        },
-        {
-          "text": "us",
-          "start": 24.384,
-          "end": 24.489
-        },
-        {
-          "text": "a",
-          "start": 24.489,
-          "end": 24.542
-        },
-        {
-          "text": "good",
-          "start": 24.542,
-          "end": 24.752
-        }
-      ]
-    },
-    {
-      "id": "cue-36",
-      "start": 24.752066115702476,
-      "end": 25,
-      "text": "place.",
-      "words": [
-        {
-          "text": "place.",
-          "start": 24.752,
-          "end": 25
-        }
-      ]
-    },
-    {
-      "id": "cue-37",
-      "start": 25,
-      "end": 25.735837563451778,
-      "text": "He said he would",
-      "words": [
-        {
-          "text": "He",
-          "start": 25,
-          "end": 25.113
-        },
-        {
-          "text": "said",
-          "start": 25.113,
-          "end": 25.34
-        },
-        {
-          "text": "he",
-          "start": 25.34,
-          "end": 25.453
-        },
-        {
-          "text": "would",
-          "start": 25.453,
-          "end": 25.736
-        }
-      ]
-    },
-    {
-      "id": "cue-38",
-      "start": 25.735837563451778,
-      "end": 26.51766497461929,
-      "text": "come and take us,",
-      "words": [
-        {
-          "text": "come",
-          "start": 25.736,
-          "end": 25.959
-        },
-        {
-          "text": "and",
-          "start": 25.959,
-          "end": 26.127
-        },
-        {
-          "text": "take",
-          "start": 26.127,
-          "end": 26.35
-        },
-        {
-          "text": "us,",
-          "start": 26.35,
-          "end": 26.518
-        }
-      ]
-    },
-    {
-      "id": "cue-39",
-      "start": 26.51766497461929,
-      "end": 27.391472081218275,
-      "text": "and he took us to a",
-      "words": [
-        {
-          "text": "and",
-          "start": 26.518,
-          "end": 26.705
-        },
-        {
-          "text": "he",
-          "start": 26.705,
-          "end": 26.83
-        },
-        {
-          "text": "took",
-          "start": 26.83,
-          "end": 27.079
-        },
-        {
-          "text": "us",
-          "start": 27.079,
-          "end": 27.204
-        },
-        {
-          "text": "to",
-          "start": 27.204,
-          "end": 27.329
-        },
-        {
-          "text": "a",
-          "start": 27.329,
-          "end": 27.391
-        }
-      ]
-    },
-    {
-      "id": "cue-40",
-      "start": 27.391472081218275,
-      "end": 28.26527918781726,
-      "text": "place. Here, we ate",
-      "words": [
-        {
-          "text": "place.",
-          "start": 27.391,
-          "end": 27.719
-        },
-        {
-          "text": "Here,",
-          "start": 27.719,
-          "end": 27.992
-        },
-        {
-          "text": "we",
-          "start": 27.992,
-          "end": 28.101
-        },
-        {
-          "text": "ate",
-          "start": 28.101,
-          "end": 28.265
-        }
-      ]
-    },
-    {
-      "id": "cue-41",
-      "start": 28.26527918781726,
-      "end": 28.817157360406092,
-      "text": "a lot of our",
-      "words": [
-        {
-          "text": "a",
-          "start": 28.265,
-          "end": 28.327
-        },
-        {
-          "text": "lot",
-          "start": 28.327,
-          "end": 28.511
-        },
-        {
-          "text": "of",
-          "start": 28.511,
-          "end": 28.633
-        },
-        {
-          "text": "our",
-          "start": 28.633,
-          "end": 28.817
-        }
-      ]
-    },
-    {
-      "id": "cue-42",
-      "start": 28.817157360406092,
-      "end": 29.64497461928934,
-      "text": "favorite food. The",
-      "words": [
-        {
-          "text": "favorite",
-          "start": 28.817,
-          "end": 29.231
-        },
-        {
-          "text": "food.",
-          "start": 29.231,
-          "end": 29.49
-        },
-        {
-          "text": "The",
-          "start": 29.49,
-          "end": 29.645
-        }
-      ]
-    },
-    {
-      "id": "cue-43",
-      "start": 29.64497461928934,
-      "end": 30.56477157360406,
-      "text": "top was full, but we",
-      "words": [
-        {
-          "text": "top",
-          "start": 29.645,
-          "end": 29.817
-        },
-        {
-          "text": "was",
-          "start": 29.817,
-          "end": 29.99
-        },
-        {
-          "text": "full,",
-          "start": 29.99,
-          "end": 30.277
-        },
-        {
-          "text": "but",
-          "start": 30.277,
-          "end": 30.45
-        },
-        {
-          "text": "we",
-          "start": 30.45,
-          "end": 30.565
-        }
-      ]
-    },
-    {
-      "id": "cue-44",
-      "start": 30.56477157360406,
-      "end": 31.438578680203044,
-      "text": "immediately ordered",
-      "words": [
-        {
-          "text": "immediately",
-          "start": 30.565,
-          "end": 31.099
-        },
-        {
-          "text": "ordered",
-          "start": 31.099,
-          "end": 31.439
-        }
-      ]
-    },
-    {
-      "id": "cue-45",
-      "start": 31.438578680203044,
-      "end": 32.220406091370556,
-      "text": "coconut water and",
-      "words": [
-        {
-          "text": "coconut",
-          "start": 31.439,
-          "end": 31.803
-        },
-        {
-          "text": "water",
-          "start": 31.803,
-          "end": 32.064
-        },
-        {
-          "text": "and",
-          "start": 32.064,
-          "end": 32.22
-        }
-      ]
-    },
-    {
-      "id": "cue-46",
-      "start": 32.220406091370556,
-      "end": 33.140203045685276,
-      "text": "had it. After coming",
-      "words": [
-        {
-          "text": "had",
-          "start": 32.22,
-          "end": 32.383
-        },
-        {
-          "text": "it.",
-          "start": 32.383,
-          "end": 32.545
-        },
-        {
-          "text": "After",
-          "start": 32.545,
-          "end": 32.816
-        },
-        {
-          "text": "coming",
-          "start": 32.816,
-          "end": 33.14
-        }
-      ]
-    },
-    {
-      "id": "cue-47",
-      "start": 33.140203045685276,
-      "end": 34.059999999999995,
-      "text": "outside, we finished",
-      "words": [
-        {
-          "text": "outside,",
-          "start": 33.14,
-          "end": 33.549
-        },
-        {
-          "text": "we",
-          "start": 33.549,
-          "end": 33.651
-        },
-        {
-          "text": "finished",
-          "start": 33.651,
-          "end": 34.06
-        }
-      ]
-    },
-    {
-      "id": "cue-48",
-      "start": 34.059999999999995,
-      "end": 34.74984771573604,
-      "text": "two pulchas for",
-      "words": [
-        {
-          "text": "two",
-          "start": 34.06,
-          "end": 34.219
-        },
-        {
-          "text": "pulchas",
-          "start": 34.219,
-          "end": 34.591
-        },
-        {
-          "text": "for",
-          "start": 34.591,
-          "end": 34.75
-        }
-      ]
-    },
-    {
-      "id": "cue-49",
-      "start": 34.74984771573604,
-      "end": 35.66964467005076,
-      "text": "dessert. After that,",
-      "words": [
-        {
-          "text": "dessert.",
-          "start": 34.75,
-          "end": 35.159
-        },
-        {
-          "text": "After",
-          "start": 35.159,
-          "end": 35.414
-        },
-        {
-          "text": "that,",
-          "start": 35.414,
-          "end": 35.67
-        }
-      ]
-    },
-    {
-      "id": "cue-50",
-      "start": 35.66964467005076,
-      "end": 36.40548223350253,
-      "text": "our bro's Little",
-      "words": [
-        {
-          "text": "our",
-          "start": 35.67,
-          "end": 35.827
-        },
-        {
-          "text": "bro's",
-          "start": 35.827,
-          "end": 36.09
-        },
-        {
-          "text": "Little",
-          "start": 36.09,
-          "end": 36.405
-        }
-      ]
-    },
-    {
-      "id": "cue-51",
-      "start": 36.40548223350253,
-      "end": 37.095329949238575,
-      "text": "Hearts movie is",
-      "words": [
-        {
-          "text": "Hearts",
-          "start": 36.405,
-          "end": 36.724
-        },
-        {
-          "text": "movie",
-          "start": 36.724,
-          "end": 36.989
-        },
-        {
-          "text": "is",
-          "start": 36.989,
-          "end": 37.095
-        }
-      ]
-    },
-    {
-      "id": "cue-52",
-      "start": 37.095329949238575,
-      "end": 37.923147208121826,
-      "text": "coming out, right?",
-      "words": [
-        {
-          "text": "coming",
-          "start": 37.095,
-          "end": 37.406
-        },
-        {
-          "text": "out,",
-          "start": 37.406,
-          "end": 37.613
-        },
-        {
-          "text": "right?",
-          "start": 37.613,
-          "end": 37.923
-        }
-      ]
-    },
-    {
-      "id": "cue-53",
-      "start": 37.923147208121826,
-      "end": 38.70497461928934,
-      "text": "So, we bought two",
-      "words": [
-        {
-          "text": "So,",
-          "start": 37.923,
-          "end": 38.091
-        },
-        {
-          "text": "we",
-          "start": 38.091,
-          "end": 38.202
-        },
-        {
-          "text": "bought",
-          "start": 38.202,
-          "end": 38.537
-        },
-        {
-          "text": "two",
-          "start": 38.537,
-          "end": 38.705
-        }
-      ]
-    },
-    {
-      "id": "cue-54",
-      "start": 38.70497461928934,
-      "end": 39.48680203045685,
-      "text": "baskets of Little",
-      "words": [
-        {
-          "text": "baskets",
-          "start": 38.705,
-          "end": 39.07
-        },
-        {
-          "text": "of",
-          "start": 39.07,
-          "end": 39.174
-        },
-        {
-          "text": "Little",
-          "start": 39.174,
-          "end": 39.487
-        }
-      ]
-    },
-    {
-      "id": "cue-55",
-      "start": 39.48680203045685,
-      "end": 40.17664974619289,
-      "text": "Hearts and left",
-      "words": [
-        {
-          "text": "Hearts",
-          "start": 39.487,
-          "end": 39.805
-        },
-        {
-          "text": "and",
-          "start": 39.805,
-          "end": 39.964
-        },
-        {
-          "text": "left",
-          "start": 39.964,
-          "end": 40.177
-        }
-      ]
-    },
-    {
-      "id": "cue-56",
-      "start": 40.17664974619289,
-      "end": 40.958477157360406,
-      "text": "while eating. You",
-      "words": [
-        {
-          "text": "while",
-          "start": 40.177,
-          "end": 40.437
-        },
-        {
-          "text": "eating.",
-          "start": 40.437,
-          "end": 40.802
-        },
-        {
-          "text": "You",
-          "start": 40.802,
-          "end": 40.958
-        }
-      ]
-    },
-    {
-      "id": "cue-57",
-      "start": 40.958477157360406,
-      "end": 41.69431472081218,
-      "text": "watch the Little",
-      "words": [
-        {
-          "text": "watch",
-          "start": 40.958,
-          "end": 41.221
-        },
-        {
-          "text": "the",
-          "start": 41.221,
-          "end": 41.379
-        },
-        {
-          "text": "Little",
-          "start": 41.379,
-          "end": 41.694
-        }
-      ]
-    },
-    {
-      "id": "cue-58",
-      "start": 41.69431472081218,
-      "end": 42.430152284263954,
-      "text": "Hearts movie and",
-      "words": [
-        {
-          "text": "Hearts",
-          "start": 41.694,
-          "end": 42.01
-        },
-        {
-          "text": "movie",
-          "start": 42.01,
-          "end": 42.272
-        },
-        {
-          "text": "and",
-          "start": 42.272,
-          "end": 42.43
-        }
-      ]
-    },
-    {
-      "id": "cue-59",
-      "start": 42.430152284263954,
-      "end": 43.12,
-      "text": "chill out, man.",
-      "words": [
-        {
-          "text": "chill",
-          "start": 42.43,
-          "end": 42.695
-        },
-        {
-          "text": "out,",
-          "start": 42.695,
-          "end": 42.908
-        },
-        {
-          "text": "man.",
-          "start": 42.908,
-          "end": 43.12
+          "text": "us.",
+          "start": 24.336,
+          "end": 24.55
         }
       ]
     }

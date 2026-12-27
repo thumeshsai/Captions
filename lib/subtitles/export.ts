@@ -1,6 +1,8 @@
 ﻿import type { Cue } from "./types";
 import { getCaptionStylePreset } from "../timeline/types";
 import { renderCaptionFrame } from "../render/renderCaptionFrame";
+import { getZoomScale, renderEffectsFrame } from "../effects/render";
+import type { VideoEffect } from "../effects/types";
 
 function hoursPart(totalSeconds: number): number {
   return Math.floor(totalSeconds / 3600);
@@ -54,6 +56,16 @@ export function cuesToSrt(cues: Cue[]): string {
       return `${i + 1}\n${formatTimestamp(cue.start, ",")} --> ${formatTimestamp(cue.end, ",")}\n${text}`;
     })
     .join("\n\n");
+}
+
+export function cuesToVtt(cues: Cue[]): string {
+  const items = normalizeCueTimes(cues);
+  const blocks = items.map((cue) => {
+    const text = (cue.text || "").trim() || " ";
+    return `${formatTimestamp(cue.start, ".")} --> ${formatTimestamp(cue.end, ".")}\n${text}`;
+  });
+  if (blocks.length === 0) return "WEBVTT\n";
+  return `WEBVTT\n\n${blocks.join("\n\n")}`;
 }
 
 function assColor(hex: string, alpha = "00"): string {
@@ -183,15 +195,16 @@ export function toDownloadBaseName(name: string): string {
 
 export function downloadCueFile(
   cues: Cue[],
-  format: "srt",
+  format: "srt" | "vtt",
   addBom = false,
   baseName = "subtitles",
 ): void {
   if (typeof document === "undefined") return;
 
-  const content = cuesToSrt(cues);
+  const content = format === "vtt" ? cuesToVtt(cues) : cuesToSrt(cues);
   const prefix = addBom ? "\uFEFF" : "";
-  const blob = new Blob([prefix + content], { type: "application/x-subrip;charset=utf-8" });
+  const mimeType = format === "vtt" ? "text/vtt;charset=utf-8" : "application/x-subrip;charset=utf-8";
+  const blob = new Blob([prefix + content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -230,6 +243,7 @@ export type VideoExportOptions = {
   wordHighlight?: boolean;
   animation?: string;
   fontFamily?: string;
+  effects?: VideoEffect[];
   textColor?: string;
   outlineColor?: string;
   outlineWidth?: number;
@@ -410,7 +424,21 @@ async function downloadVideoWithCaptionsMediaRecorder(
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    try { ctx.drawImage(media, 0, 0, width, height); } catch {}
+    const zoom = getZoomScale(media.currentTime, options.effects ?? []);
+    try {
+      if (zoom !== 1) {
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-width / 2, -height / 2);
+        ctx.drawImage(media, 0, 0, width, height);
+        ctx.restore();
+      } else {
+        ctx.drawImage(media, 0, 0, width, height);
+      }
+    } catch {}
+
+    renderEffectsFrame(ctx, options.effects, media.currentTime, width, height, { fontFamily });
 
     const cue = activeCueAt(media.currentTime);
     renderCaptionFrame(ctx, cue ?? null, media.currentTime, {

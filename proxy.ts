@@ -2,9 +2,11 @@
 import { NextResponse } from "next/server";
 
 const isProtectedRoute = createRouteMatcher([
+  "/dashboard(.*)",
   "/editor(.*)",
   "/api/transcribe(.*)",
   "/api/projects(.*)",
+  "/api/credits(.*)",
 ]);
 
 const isApiRoute = createRouteMatcher(["/api(.*)"]);

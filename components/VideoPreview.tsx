@@ -7,6 +7,8 @@ import type { MediaSelection } from "@/lib/media/types";
 import type { Cue } from "@/lib/subtitles/types";
 import { clampCaptionBox, type CaptionBox, type CaptionSettings } from "@/lib/timeline/types";
 import type { CaptionBounds } from "@/lib/render/renderCaptionFrame";
+import { getZoomScale } from "@/lib/effects/render";
+import type { VideoEffect } from "@/lib/effects/types";
 import styles from "./VideoPreview.module.css";
 
 export type SubtitleCue = {
@@ -40,6 +42,7 @@ export type VideoPreviewProps = {
   onRemove?: () => void;
   cues?: Cue[];
   captionSettings?: CaptionSettings;
+  effects?: VideoEffect[];
   mediaRef?: RefObject<HTMLMediaElement | null>;
   onPlayStateChange?: (playing: boolean) => void;
   onTimeUpdate?: (timeSec: number) => void;
@@ -54,7 +57,6 @@ type VideoFrameElement = HTMLVideoElement & {
 const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75];
 
 /* The normal (non-fullscreen) frame size the caption overlay was designed for. */
-const BASE_FRAME_WIDTH = 180;
 
 function findActiveSubtitle(cues: SubtitleCue[], timeSec: number): SubtitleCue | null {
   for (let i = cues.length - 1; i >= 0; i--) {
@@ -81,6 +83,7 @@ export function VideoPreview({
   selection,
   cues,
   captionSettings,
+  effects,
   mediaRef,
   onPlayStateChange,
   onTimeUpdate,
@@ -104,7 +107,7 @@ export function VideoPreview({
   const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [capScale, setCapScale] = useState(1);
+
   const [loadError, setLoadError] = useState<string | null>(null);
   const [captionBounds, setCaptionBounds] = useState<CaptionBounds | null>(null);
   const [boxHovered, setBoxHovered] = useState(false);
@@ -220,7 +223,7 @@ export function VideoPreview({
       }
       if (rafHandle !== null) cancelAnimationFrame(rafHandle);
     };
-  }, [resolvedRef, videoSrc]);
+  }, [resolvedRef, videoSrc, onPlayStateChange, onTimeUpdate]);
 
   /* Keep the fullscreen icon in sync with the real browser state (covers Esc). */
   useEffect(() => {
@@ -247,18 +250,7 @@ export function VideoPreview({
     return () => window.removeEventListener("keydown", onKey);
   }, [isFullscreen]);
 
-  /* Scale the captions with the frame so they look the same in fullscreen. */
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    const update = () => {
-      if (frame.clientWidth > 0) setCapScale(frame.clientWidth / BASE_FRAME_WIDTH);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(frame);
-    return () => ro.disconnect();
-  }, []);
+
 
   function togglePlay() {
     const el = resolvedRef.current;
@@ -313,6 +305,7 @@ export function VideoPreview({
   const progress = duration > 0 ? Math.min(100, (timeSec / duration) * 100) : 0;
 
   const activeSubtitle = !hasEditorCaptions ? findActiveSubtitle(genericSubtitles, timeSec) : null;
+  const videoZoom = getZoomScale(timeSec, effects ?? []);
   const captionBox = captionSettings?.box ?? { cx: 0.5, cy: 0.78, scale: 1 };
   const boxVisible = Boolean(
     hasEditorCaptions && onCaptionBoxChange && captionBounds && (!isPlaying || boxHovered || boxFocused)
@@ -424,6 +417,7 @@ export function VideoPreview({
               preload="metadata"
               playsInline
               onClick={togglePlay}
+              style={{ transform: videoZoom !== 1 ? `scale(${videoZoom})` : undefined, transformOrigin: "center center" }}
             />
           ) : (
             <div className={styles.audioStage}>
@@ -445,6 +439,7 @@ export function VideoPreview({
               cues={cues as Cue[]}
               timeSec={timeSec}
               settings={captionSettings as CaptionSettings}
+              effects={effects}
               onBounds={setCaptionBounds}
             />
           ) : activeSubtitle ? (

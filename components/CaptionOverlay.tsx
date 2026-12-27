@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { renderCaptionFrame, measureCaptionBounds, type CaptionBounds } from "@/lib/render/renderCaptionFrame";
+import { renderEffectsFrame } from "@/lib/effects/render";
+import type { VideoEffect } from "@/lib/effects/types";
 import { getImageRecord } from "@/lib/captions/assets/imageStore";
 import type { Cue } from "@/lib/subtitles/types";
 import { findActiveCue } from "@/lib/timeline/edit";
@@ -15,6 +17,7 @@ type CaptionOverlayProps = {
   cues: Cue[];
   timeSec: number;
   settings: CaptionSettings;
+  effects?: VideoEffect[];
   onBounds?: (bounds: CaptionBounds | null) => void;
 };
 
@@ -22,6 +25,7 @@ export function CaptionOverlay({
   cues,
   timeSec,
   settings,
+  effects,
   onBounds,
 }: CaptionOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -128,6 +132,7 @@ export function CaptionOverlay({
         background: settings.background,
         backgroundImage: backgroundImageRef.current,
       };
+      renderEffectsFrame(ctx, effects, timeSec, width, height, { fontFamily: resolvedFontFamily });
       renderCaptionFrame(ctx, active ?? null, timeSec, style, width, height);
       const measured = measureCaptionBounds(ctx, (active ?? boundsCue)?.text || "Caption", style, width, height);
       const key = `${measured.x.toFixed(1)}|${measured.y.toFixed(1)}|${measured.w.toFixed(1)}|${measured.h.toFixed(1)}`;
@@ -149,7 +154,7 @@ export function CaptionOverlay({
     return () => {
       resizeObserver?.disconnect();
     };
-  }, [active, boundsCue, timeSec, settings, resolvedFontFamily, onBounds, bgImageTick]);
+  }, [active, boundsCue, timeSec, settings, resolvedFontFamily, onBounds, bgImageTick, effects]);
 
   // Keep canvas mounted so bounds can be reported even when no cue is active.
 

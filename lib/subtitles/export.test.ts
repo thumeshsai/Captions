@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cuesToSrt,
+  cuesToVtt,
   formatTimestamp,
   toDownloadBaseName,
   transcriptFromCues,
@@ -24,6 +25,27 @@ describe("cuesToSrt", () => {
     const srt = cuesToSrt(cues);
     expect(srt).toContain("1\n00:00:01,230 --> 00:00:02,500\nనమస్తే\nfriends");
     expect(srt).toContain("2\n00:01:02,005 --> 00:01:04,000\nHow are you?");
+  });
+});
+
+describe("cuesToVtt", () => {
+  it("generates WebVTT with header, dot timestamps, and multiline text", () => {
+    const vtt = cuesToVtt(cues);
+    expect(vtt.startsWith("WEBVTT\n\n")).toBe(true);
+    expect(vtt).toContain("00:00:01.230 --> 00:00:02.500\nనమస్తే\nfriends");
+    expect(vtt).toContain("00:01:02.005 --> 00:01:04.000\nHow are you?");
+  });
+
+  it("omits empty cues and preserves special characters", () => {
+    const vtt = cuesToVtt([
+      { id: "a", start: 0, end: 1, text: "Hello & <world> \"quotes\"" },
+      { id: "b", start: 1, end: 2, text: "   " },
+    ]);
+    expect(vtt).toBe("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello & <world> \"quotes\"");
+  });
+
+  it("returns a valid empty WEBVTT file when there are no cues", () => {
+    expect(cuesToVtt([])).toBe("WEBVTT\n");
   });
 });
 

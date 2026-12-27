@@ -1,7 +1,7 @@
 .timeline {
   --panel-bg: #141414;
   --panel-border: rgba(255,255,255,0.08);
-  --accent: #FFD166;
+  --accent: var(--color-primary);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -47,12 +47,12 @@
 .iconBtn { width: 32px; padding: 0; justify-content: center; }
 .toolBtn:hover:not(:disabled),.iconBtn:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); }
 .toolBtn:disabled,.iconBtn:disabled { opacity: 0.45; cursor: default; }
-.iconBtnActive { border-color: rgba(244,192,78,0.75); color: #FFD166; background: rgba(244,192,78,0.08); }
+.iconBtnActive { border-color: rgba(244,192,78,0.75); color: var(--color-primary); background: rgba(244,192,78,0.08); }
 .btnLabel { display: inline; }
 .playBtn:focus-visible,.toolBtn:focus-visible,.iconBtn:focus-visible,.zoomSlider:focus-visible { outline: 2px solid rgba(244,192,78,0.9); outline-offset: 2px; }
 
 .zoomGroup { display: inline-flex; align-items: center; gap: 6px; }
-.zoomSlider { width: 100px; accent-color: #FFD166; cursor: pointer; }
+.zoomSlider { width: 100px; accent-color: var(--color-primary); cursor: pointer; }
 
 .shortcuts {
   display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 8px 14px;
@@ -235,3 +235,63 @@
   .toolbar { flex-wrap: wrap; gap: 8px; }
   .tracks { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
+.effectsTrack {
+  position: relative;
+  height: 34px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.015);
+}
+
+.effectsEmpty {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.35);
+  pointer-events: none;
+}
+
+.effectBlock {
+  position: absolute;
+  top: 4px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(217, 119, 87, 0.55);
+  background: rgba(217, 119, 87, 0.18);
+  color: #f3ede3;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+}
+
+.effectBlockSelected {
+  outline: 1px solid var(--color-primary);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.2);
+}
+
+.effect_title { background: rgba(217, 119, 87, 0.2); }
+.effect_progress { background: rgba(90, 160, 255, 0.18); border-color: rgba(90,160,255,0.55); }
+.effect_zoom { background: rgba(120, 200, 120, 0.16); border-color: rgba(120,200,120,0.5); }
+
+.effectLabel {
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.effectHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+.effectHandleLeft { left: 0; }
+.effectHandleRight { right: 0; }

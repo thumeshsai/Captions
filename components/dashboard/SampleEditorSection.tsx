@@ -21,12 +21,11 @@ type SampleConfig = {
 const SAMPLE_CONFIGS: SampleConfig[] = [
   {
     id: "demo",
-    video: "/samples/Demo.mp4",
+    video: "/samples/Main.mp4",
     files: {
-      te: "/samples/captions/Demo.native.json",
-      en: "/samples/captions/Demo.English.json",
-      tg: "/samples/captions/Demo.roman.json",
-      mixed: "/samples/captions/Demo.mixed.json",
+      te: "/samples/captions/Demo-Native.json",
+      en: "/samples/captions/English.json",
+      tg: "/samples/captions/Demo-Roman.json",
     },
   },
 ];
@@ -82,9 +81,19 @@ function extractLangFromNewSchema(data: unknown, lang: Lang): CaptionLine[] | nu
   return lines.length > 0 ? lines : null;
 }
 
-type SampleEditorSectionProps = { selectedSampleId?: string };
+type SampleEditorSectionProps = {
+  selectedSampleId?: string;
+  showHeading?: boolean;
+  showTryInEditor?: boolean;
+  languageSelectorVariant?: "default" | "pill";
+};
 
-export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionProps) {
+export function SampleEditorSection({
+  selectedSampleId,
+  showHeading = true,
+  showTryInEditor = true,
+  languageSelectorVariant = "default",
+}: SampleEditorSectionProps) {
   const router = useRouter();
   const { isSignedIn } = useAuth();
   const sectionRef = useRef<HTMLDivElement | null>(null);
@@ -234,6 +243,13 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   useEffect(() => () => { if (hideControlsTimer.current) window.clearTimeout(hideControlsTimer.current); }, []);
 
   const availableLangs = LANGS.filter((l) => Boolean(sample.files[l.id]));
+  const langLabel = (id: Lang) => {
+    if (languageSelectorVariant !== "pill") return (LANGS.find((l) => l.id === id)?.label ?? id);
+    if (id === "te") return "Telugu";
+    if (id === "tg") return "Tenglish";
+    if (id === "en") return "English";
+    return "Mixed";
+  };
   const lines = useMemo(() => byLang[lang] ?? byLang.te ?? byLang.tg ?? byLang.en ?? byLang.mixed ?? [], [byLang, lang]);
   const activeIndex = useMemo(() => {
     const idx = lines.findIndex((l) => timeSec >= l.start && timeSec < l.end);
@@ -247,10 +263,10 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
   const activeLang = LANGS.find((l) => l.id === lang) ?? LANGS[0];
 
   const windowStart = useMemo(() => {
-    if (lines.length <= 3) return 0;
+    if (lines.length <= 5) return 0;
     if (activeIndex <= 0) return 0;
-    if (activeIndex >= lines.length - 1) return Math.max(0, lines.length - 3);
-    return Math.min(Math.max(0, activeIndex - 1), lines.length - 3);
+    if (activeIndex >= lines.length - 1) return Math.max(0, lines.length - 5);
+    return Math.min(Math.max(0, activeIndex - 2), lines.length - 5);
   }, [activeIndex, lines.length]);
 
   useEffect(() => {
@@ -379,12 +395,19 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
         </div>
 
         <div className={styles.sampleEditorControls}>
-          <h2 className={styles.sampleEditorHeading}>Try the sample</h2>
+          {showHeading ? <h2 className={styles.sampleEditorHeading}>Try the sample</h2> : null}
 
-          <div className={styles.sampleEditorLangRow} role="radiogroup" aria-label="Caption language">
+          <div className={`${styles.sampleEditorLangRow} ${languageSelectorVariant === "pill" ? styles.sampleEditorLangRowPill : ""}`} role="radiogroup" aria-label="Caption language">
             {availableLangs.map((l) => (
-              <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} className={`${styles.sampleEditorLangBtn} ${lang === l.id ? styles.sampleEditorLangBtnActive : ""}`} onClick={() => setLang(l.id)}>
-                {l.label}
+              <button
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={lang === l.id}
+                className={`${languageSelectorVariant === "pill" ? styles.sampleEditorLangPill : styles.sampleEditorLangBtn} ${lang === l.id ? (languageSelectorVariant === "pill" ? styles.sampleEditorLangPillActive : styles.sampleEditorLangBtnActive) : ""}`}
+                onClick={() => setLang(l.id)}
+              >
+                {langLabel(l.id)}
               </button>
             ))}
           </div>
@@ -463,9 +486,11 @@ export function SampleEditorSection({ selectedSampleId }: SampleEditorSectionPro
             )}
           </div>
 
-          <div>
-            <button type="button" className={styles.sampleEditorUseOwnBtn} onClick={openInEditor}>Try in editor</button>
-          </div>
+          {showTryInEditor ? (
+            <div>
+              <button type="button" className={styles.sampleEditorUseOwnBtn} onClick={openInEditor}>Try in editor</button>
+            </div>
+          ) : null}
         </div>
       </div>
       <AuthPromptModal
