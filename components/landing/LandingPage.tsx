@@ -151,7 +151,7 @@ function StyleShowcase() {
   ];
   const telugu = useSampleCues("/samples/captions/Demo-Native.json");
   const tanglish = useSampleCues("/samples/captions/Demo-Roman.json");
-  const english = useSampleCues("/samples/captions/English.json");
+  const english = useSampleCues("/samples/captions/english.json");
   const FALLBACK_ENGLISH: Cue[] = [
     { id: "fb-en-1", start: 0, end: 1.4, text: "Clear captions", words: [{ text: "Clear", start: 0, end: 0.7 }, { text: "captions", start: 0.7, end: 1.4 }] },
     { id: "fb-en-2", start: 1.4, end: 2.8, text: "for your video", words: [{ text: "for", start: 1.4, end: 1.8 }, { text: "your", start: 1.8, end: 2.2 }, { text: "video", start: 2.2, end: 2.8 }] },
