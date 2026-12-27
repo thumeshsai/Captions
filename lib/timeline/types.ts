@@ -39,7 +39,7 @@ export function migrateCaptionBox(input: { box?: Partial<CaptionBox> | null; pos
   return clampCaptionBox({ cx: 0.5, cy, scale });
 }
 
-export type CaptionFont = "noto" | "inter" | "jakarta" | "montserrat" | "poppins" | "bebas" | "mono" | "lucida" | "spaceGrotesk" | "notoSerifTelugu";
+export type CaptionFont = "noto" | "inter" | "jakarta" | "montserrat" | "poppins" | "bebas" | "mono" | "lucida" | "spaceGrotesk" | "notoSerifTelugu" | "ntr";
 
 export type CaptionStyleId =
   | "punch-box"
@@ -58,12 +58,14 @@ export type CaptionStyleId =
   | "aurora-word"
   | "serif-story"
   | "hero-line"
+  | "hero-stack"
   | "glow-word"
   | "line-chips"
   | "terminal-type"
   | "cinema-line"
   | "tight-grotesk"
   | "telugu-serif"
+  | "telugu-native-ntr"
   | "festive-gold";
 
 export type CaptionAnimation =
@@ -140,12 +142,14 @@ export const CAPTION_STYLE_PRESETS: CaptionStylePreset[] = [
   { id: "aurora-word", label: "Aurora Word", description: "The active word fills with a purple-pink-amber gradient.", group: "Punchline", highlightColor: "#EC4899", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "montserrat", position: "bottom", fontSize: 30, weight: 900, uppercase: true, animation: "none", wordsPerLine: 3 },
   { id: "serif-story", label: "Serif Story", description: "Clean white words with a serif emphasis that rises in.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 26, weight: 500, uppercase: false, animation: "fade", wordsPerLine: 3 },
   { id: "hero-line", label: "Hero Line", description: "Small context on top, big golden hero line below.", group: "Punchline", highlightColor: "#FACC15", textColor: "#FFFFFF", activeTextColor: "#FACC15", font: "montserrat", position: "middle", fontSize: 28, weight: 800, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
+  { id: "hero-stack", label: "Hero Stack", description: "Small context on top, big hero line in the middle, small context below.", group: "Punchline", highlightColor: "#FACC15", textColor: "#FFFFFF", activeTextColor: "#FACC15", font: "montserrat", position: "middle", fontSize: 28, weight: 800, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
   { id: "glow-word", label: "Glow Word", description: "White words with a soft pulsing glow on the active word.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "montserrat", position: "bottom", fontSize: 28, weight: 800, uppercase: true, animation: "none", wordsPerLine: 3 },
   { id: "line-chips", label: "Line Chips", description: "Each line pops as a white chip; the last line hits in coral.", group: "Punchline", highlightColor: "#F04E37", textColor: "#111827", activeTextColor: "#F04E37", captionBg: "#FFFFFF", font: "poppins", position: "bottom", fontSize: 26, weight: 700, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
   { id: "terminal-type", label: "Terminal Type", description: "Monospace terminal with a mint prompt and typing cursor.", group: "Punchline", highlightColor: "#34D399", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", captionBg: "rgba(24,24,27,0.85)", font: "mono", position: "bottom", fontSize: 24, weight: 500, uppercase: false, animation: "typewriter", wordsPerLine: 3 },
   { id: "cinema-line", label: "Cinema Line", description: "Thin white cinematic line with a gentle fade.", group: "Punchline", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "inter", position: "bottom", fontSize: 22, weight: 400, uppercase: false, animation: "fade", wordsPerLine: 3 },
   { id: "tight-grotesk", label: "Tight Grotesk", description: "Tight, bold grotesk caption.", group: "Clean", highlightColor: "#FFFFFF", textColor: "#FFFFFF", activeTextColor: "#FFFFFF", font: "spaceGrotesk", position: "bottom", fontSize: 54, weight: 600, uppercase: false, animation: "none", wordsPerLine: 3 },
   { id: "telugu-serif", label: "Telugu Serif", description: "Native-script Telugu caption style using Noto Serif Telugu.", group: "Telugu", highlightColor: "#FFD166", textColor: "#FFFFFF", activeTextColor: "#FFD166", font: "notoSerifTelugu", position: "bottom", fontSize: 56, weight: 600, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
+  { id: "telugu-native-ntr", label: "Telugu Native", description: "Native-script Telugu caption style using NTR.", group: "Telugu", highlightColor: "#FFD166", textColor: "#FFFFFF", activeTextColor: "#FFD166", font: "ntr", position: "bottom", fontSize: 56, weight: 400, uppercase: false, animation: "pop-in", wordsPerLine: 3 },
   { id: "festive-gold", label: "Festive Gold", description: "Text-only gold gradient caption with soft matte sheen.", group: "Clean", highlightColor: "#D91E26", textColor: "#C4A478", activeTextColor: "#D91E26", captionBg: "transparent", font: "montserrat", position: "bottom", fontSize: 28, weight: 600, uppercase: false, animation: "pop-in", wordsPerLine: 3 },];
 
 export const CAPTION_STYLE_PRESET_IDS = CAPTION_STYLE_PRESETS.map((preset) => preset.id) as [CaptionStyleId, ...CaptionStyleId[]];
@@ -213,6 +217,7 @@ export const CAPTION_FONT_OPTIONS: { value: CaptionFont; label: string }[] = [
   { value: "lucida", label: "Lucida Sans" },
   { value: "spaceGrotesk", label: "Space Grotesk" },
   { value: "notoSerifTelugu", label: "Noto Serif Telugu" },
+  { value: "ntr", label: "NTR Telugu" },
 ];
 
 export const CAPTION_FONT_STACK: Record<CaptionFont, string> = {
@@ -226,6 +231,7 @@ export const CAPTION_FONT_STACK: Record<CaptionFont, string> = {
   lucida: '"Lucida Sans", "Lucida Grande", "Lucida Sans Unicode", var(--font-hind-guntur), var(--font-noto-telugu), sans-serif',
   spaceGrotesk: 'var(--font-space-grotesk), var(--font-hind-guntur), var(--font-noto-telugu), var(--font-noto-devanagari), var(--font-noto-tamil), var(--font-noto-kannada), var(--font-noto-malayalam), system-ui, sans-serif',
   notoSerifTelugu: 'var(--font-noto-serif-telugu), var(--font-noto-telugu), var(--font-hind-guntur), serif',
+  ntr: 'var(--font-ntr), var(--font-noto-telugu), var(--font-hind-guntur), sans-serif',
 };
 
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {

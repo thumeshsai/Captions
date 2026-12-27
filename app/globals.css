@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   color-scheme: dark;
 
   /* Gold & Obsidian palette */
@@ -148,26 +148,31 @@ button {
   outline-offset: 2px;
 }
 
+/* Chrome, Edge, Safari */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 14px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #0B0B0B;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3A3530;
-  border: 2px solid transparent;
+  background: #D4AF37;
+  border: 4px solid #0B0B0B;   /* gap around the pill */
   border-radius: 999px;
-  background-clip: padding-box;
+  min-height: 48px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5A534A;
-  border: 2px solid transparent;
-  background-clip: padding-box;
+  background: #E6C45A;
+}
+
+/* Firefox: colours only */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: #D4AF37 #0B0B0B;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -179,4 +184,10 @@ button {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 320ms ease, color 320ms ease, border-color 320ms ease, box-shadow 320ms ease, fill 320ms ease, stroke 320ms ease !important;
 }

@@ -1,0 +1,558 @@
+{
+  "items": [
+    {
+      "text": "Moodu vandala aravai",
+      "start": 0.013,
+      "end": 0.692
+    },
+    {
+      "text": "rojuluga korukunnadi",
+      "start": 0.695,
+      "end": 1.791
+    },
+    {
+      "text": "ide swechha.",
+      "start": 1.792,
+      "end": 3.073
+    },
+    {
+      "text": "Kaani",
+      "start": 3.25,
+      "end": 3.701
+    },
+    {
+      "text": "jeevitham ila",
+      "start": 3.938,
+      "end": 4.605
+    },
+    {
+      "text": "poojila karigipoye",
+      "start": 4.618,
+      "end": 5.675
+    },
+    {
+      "text": "kshanana manatho",
+      "start": 5.682,
+      "end": 6.984
+    },
+    {
+      "text": "theesukellagaligedi",
+      "start": 7.004,
+      "end": 8.198
+    },
+    {
+      "text": "gadichipoyina",
+      "start": 8.285,
+      "end": 8.996
+    },
+    {
+      "text": "kshananu.",
+      "start": 9.004,
+      "end": 9.597
+    },
+    {
+      "text": "Anduke",
+      "start": 9.941,
+      "end": 10.467
+    },
+    {
+      "text": "veelainantha",
+      "start": 10.695,
+      "end": 11.308
+    },
+    {
+      "text": "navvali,",
+      "start": 11.308,
+      "end": 11.906
+    },
+    {
+      "text": "thanivi theera",
+      "start": 12.113,
+      "end": 12.778
+    },
+    {
+      "text": "edavali,",
+      "start": 12.781,
+      "end": 13.396
+    },
+    {
+      "text": "gelavali,",
+      "start": 13.598,
+      "end": 14.342
+    },
+    {
+      "text": "odali,",
+      "start": 14.342,
+      "end": 14.959
+    },
+    {
+      "text": "padali,",
+      "start": 15.179,
+      "end": 15.694
+    },
+    {
+      "text": "levali.",
+      "start": 15.694,
+      "end": 16.3
+    },
+    {
+      "text": "Mancho chedo",
+      "start": 16.494,
+      "end": 17.305
+    },
+    {
+      "text": "kudirinanni",
+      "start": 17.431,
+      "end": 17.981
+    },
+    {
+      "text": "anubhavalu poorthi",
+      "start": 18.002,
+      "end": 18.665
+    },
+    {
+      "text": "chesukovali.",
+      "start": 18.671,
+      "end": 19.38
+    },
+    {
+      "text": "Endukante anubhavale",
+      "start": 19.532,
+      "end": 20.918
+    },
+    {
+      "text": "jnapakaalu,",
+      "start": 20.937,
+      "end": 21.685
+    },
+    {
+      "text": "jnapakale kathalu,",
+      "start": 21.833,
+      "end": 23.04
+    },
+    {
+      "text": "kathale manam.",
+      "start": 23.259,
+      "end": 24.239
+    }
+  ],
+  "cues": [
+    {
+      "id": "cue-1",
+      "start": 0.013,
+      "end": 0.692,
+      "text": "Moodu vandala aravai",
+      "words": [
+        {
+          "text": "Moodu",
+          "start": 0.013,
+          "end": 0.143
+        },
+        {
+          "text": "vandala",
+          "start": 0.146,
+          "end": 0.428
+        },
+        {
+          "text": "aravai",
+          "start": 0.428,
+          "end": 0.692
+        }
+      ]
+    },
+    {
+      "id": "cue-2",
+      "start": 0.695,
+      "end": 1.791,
+      "text": "rojuluga korukunnadi",
+      "words": [
+        {
+          "text": "rojuluga",
+          "start": 0.695,
+          "end": 1.216
+        },
+        {
+          "text": "korukunnadi",
+          "start": 1.222,
+          "end": 1.791
+        }
+      ]
+    },
+    {
+      "id": "cue-3",
+      "start": 1.792,
+      "end": 3.073,
+      "text": "ide swechha.",
+      "words": [
+        {
+          "text": "ide",
+          "start": 1.792,
+          "end": 2.165
+        },
+        {
+          "text": "swechha.",
+          "start": 2.289,
+          "end": 3.073
+        }
+      ]
+    },
+    {
+      "id": "cue-4",
+      "start": 3.25,
+      "end": 3.701,
+      "text": "Kaani",
+      "words": [
+        {
+          "text": "Kaani",
+          "start": 3.25,
+          "end": 3.701
+        }
+      ]
+    },
+    {
+      "id": "cue-5",
+      "start": 3.938,
+      "end": 4.605,
+      "text": "jeevitham ila",
+      "words": [
+        {
+          "text": "jeevitham",
+          "start": 3.938,
+          "end": 4.358
+        },
+        {
+          "text": "ila",
+          "start": 4.391,
+          "end": 4.605
+        }
+      ]
+    },
+    {
+      "id": "cue-6",
+      "start": 4.618,
+      "end": 5.675,
+      "text": "poojila karigipoye",
+      "words": [
+        {
+          "text": "poojila",
+          "start": 4.618,
+          "end": 5.095
+        },
+        {
+          "text": "karigipoye",
+          "start": 5.1,
+          "end": 5.675
+        }
+      ]
+    },
+    {
+      "id": "cue-7",
+      "start": 5.682,
+      "end": 6.984,
+      "text": "kshanana manatho",
+      "words": [
+        {
+          "text": "kshanana",
+          "start": 5.682,
+          "end": 6.273
+        },
+        {
+          "text": "manatho",
+          "start": 6.364,
+          "end": 6.984
+        }
+      ]
+    },
+    {
+      "id": "cue-8",
+      "start": 7.004,
+      "end": 8.198,
+      "text": "theesukellagaligedi",
+      "words": [
+        {
+          "text": "theesukellagaligedi",
+          "start": 7.004,
+          "end": 8.198
+        }
+      ]
+    },
+    {
+      "id": "cue-9",
+      "start": 8.285,
+      "end": 8.996,
+      "text": "gadichipoyina",
+      "words": [
+        {
+          "text": "gadichipoyina",
+          "start": 8.285,
+          "end": 8.996
+        }
+      ]
+    },
+    {
+      "id": "cue-10",
+      "start": 9.004,
+      "end": 9.597,
+      "text": "kshananu.",
+      "words": [
+        {
+          "text": "kshananu.",
+          "start": 9.004,
+          "end": 9.597
+        }
+      ]
+    },
+    {
+      "id": "cue-11",
+      "start": 9.941,
+      "end": 10.467,
+      "text": "Anduke",
+      "words": [
+        {
+          "text": "Anduke",
+          "start": 9.941,
+          "end": 10.467
+        }
+      ]
+    },
+    {
+      "id": "cue-12",
+      "start": 10.695,
+      "end": 11.308,
+      "text": "veelainantha",
+      "words": [
+        {
+          "text": "veelainantha",
+          "start": 10.695,
+          "end": 11.308
+        }
+      ]
+    },
+    {
+      "id": "cue-13",
+      "start": 11.308,
+      "end": 11.906,
+      "text": "navvali,",
+      "words": [
+        {
+          "text": "navvali,",
+          "start": 11.308,
+          "end": 11.906
+        }
+      ]
+    },
+    {
+      "id": "cue-14",
+      "start": 12.113,
+      "end": 12.778,
+      "text": "thanivi theera",
+      "words": [
+        {
+          "text": "thanivi",
+          "start": 12.113,
+          "end": 12.422
+        },
+        {
+          "text": "theera",
+          "start": 12.43,
+          "end": 12.778
+        }
+      ]
+    },
+    {
+      "id": "cue-15",
+      "start": 12.781,
+      "end": 13.396,
+      "text": "edavali,",
+      "words": [
+        {
+          "text": "edavali,",
+          "start": 12.781,
+          "end": 13.396
+        }
+      ]
+    },
+    {
+      "id": "cue-16",
+      "start": 13.598,
+      "end": 14.342,
+      "text": "gelavali,",
+      "words": [
+        {
+          "text": "gelavali,",
+          "start": 13.598,
+          "end": 14.342
+        }
+      ]
+    },
+    {
+      "id": "cue-17",
+      "start": 14.342,
+      "end": 14.959,
+      "text": "odali,",
+      "words": [
+        {
+          "text": "odali,",
+          "start": 14.342,
+          "end": 14.959
+        }
+      ]
+    },
+    {
+      "id": "cue-18",
+      "start": 15.179,
+      "end": 15.694,
+      "text": "padali,",
+      "words": [
+        {
+          "text": "padali,",
+          "start": 15.179,
+          "end": 15.694
+        }
+      ]
+    },
+    {
+      "id": "cue-19",
+      "start": 15.694,
+      "end": 16.3,
+      "text": "levali.",
+      "words": [
+        {
+          "text": "levali.",
+          "start": 15.694,
+          "end": 16.3
+        }
+      ]
+    },
+    {
+      "id": "cue-20",
+      "start": 16.494,
+      "end": 17.305,
+      "text": "Mancho chedo",
+      "words": [
+        {
+          "text": "Mancho",
+          "start": 16.494,
+          "end": 16.877
+        },
+        {
+          "text": "chedo",
+          "start": 16.887,
+          "end": 17.305
+        }
+      ]
+    },
+    {
+      "id": "cue-21",
+      "start": 17.431,
+      "end": 17.981,
+      "text": "kudirinanni",
+      "words": [
+        {
+          "text": "kudirinanni",
+          "start": 17.431,
+          "end": 17.981
+        }
+      ]
+    },
+    {
+      "id": "cue-22",
+      "start": 18.002,
+      "end": 18.665,
+      "text": "anubhavalu poorthi",
+      "words": [
+        {
+          "text": "anubhavalu",
+          "start": 18.002,
+          "end": 18.437
+        },
+        {
+          "text": "poorthi",
+          "start": 18.448,
+          "end": 18.665
+        }
+      ]
+    },
+    {
+      "id": "cue-23",
+      "start": 18.671,
+      "end": 19.38,
+      "text": "chesukovali.",
+      "words": [
+        {
+          "text": "chesukovali.",
+          "start": 18.671,
+          "end": 19.38
+        }
+      ]
+    },
+    {
+      "id": "cue-24",
+      "start": 19.532,
+      "end": 20.918,
+      "text": "Endukante anubhavale",
+      "words": [
+        {
+          "text": "Endukante",
+          "start": 19.532,
+          "end": 20.171
+        },
+        {
+          "text": "anubhavale",
+          "start": 20.265,
+          "end": 20.918
+        }
+      ]
+    },
+    {
+      "id": "cue-25",
+      "start": 20.937,
+      "end": 21.685,
+      "text": "jnapakaalu,",
+      "words": [
+        {
+          "text": "jnapakaalu,",
+          "start": 20.937,
+          "end": 21.685
+        }
+      ]
+    },
+    {
+      "id": "cue-26",
+      "start": 21.833,
+      "end": 23.04,
+      "text": "jnapakale kathalu,",
+      "words": [
+        {
+          "text": "jnapakale",
+          "start": 21.833,
+          "end": 22.517
+        },
+        {
+          "text": "kathalu,",
+          "start": 22.528,
+          "end": 23.04
+        }
+      ]
+    },
+    {
+      "id": "cue-27",
+      "start": 23.259,
+      "end": 24.239,
+      "text": "kathale manam.",
+      "words": [
+        {
+          "text": "kathale",
+          "start": 23.259,
+          "end": 23.768
+        },
+        {
+          "text": "manam.",
+          "start": 23.768,
+          "end": 24.239
+        }
+      ]
+    }
+  ],
+  "wordsPerLine": 3
+}

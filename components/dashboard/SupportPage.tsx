@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpen, Mail, MessageCircleQuestion } from "lucide-react";
+import { DashboardBackLink } from "./DashboardBackLink";
 import styles from "./Dashboard.module.css";
 
 const faqs = [
@@ -13,6 +14,7 @@ const faqs = [
 export function SupportPage() {
   return (
     <>
+      <DashboardBackLink />
       <section className={styles.welcome}>
         <p className={styles.eyebrow}>Support</p>
         <h1 className={styles.heading}>Help & Support</h1>

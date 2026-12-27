@@ -42,7 +42,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background-color: #0C0B0A;
+  background-color: var(--bg);
   background-image: radial-gradient(circle, #FFFFFF47 1px, transparent 1px);
   background-size: 20px 20px;
   display: flex;

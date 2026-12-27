@@ -1,5 +1,5 @@
 ﻿"use client";
-import { listImageRecords, saveImageRecord, deleteImageRecord, getImageRecord, type StoredImageRecord } from "@/lib/captions/assets/imageStore";
+import { listImageRecords, saveImageRecord, getImageRecord, type StoredImageRecord } from "@/lib/captions/assets/imageStore";
 import { readImageAsset, IMAGE_ACCEPT } from "@/lib/captions/assets/imageImport";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -36,7 +36,7 @@ import { SAMPLE_PROJECTS } from "@/lib/samples/manifest";
 import type { LanguageCode, TranscribeMode } from "@/lib/sarvam/types";
 import { buildCues } from "@/lib/subtitles/cues";
 import { applyCuePatch } from "@/lib/subtitles/karaoke";
-import { copyTranscript, downloadCueFile, downloadVideoWithCaptions } from "@/lib/subtitles/export";
+import { downloadCueFile, downloadVideoWithCaptions } from "@/lib/subtitles/export";
 import type { Cue, WordsPerLine } from "@/lib/subtitles/types";
 import { mergeCueWithNext, moveCue, nudgeCue, splitCue } from "@/lib/timeline/edit";
 import {
@@ -55,6 +55,7 @@ import {
   type CaptionSettings,
 } from "@/lib/timeline/types";
 import { orchestrateTranscription, type TranscriptionProgress } from "@/lib/transcribe";
+import { commitGenerationCredit, dispatchCreditsUpdate, fetchCredits, releaseGenerationCredit, reserveGenerationCredit } from "@/lib/credits/client";
 import type { TranscriptItem } from "@/lib/sarvam/types";
 import styles from "./page.module.css";
 
@@ -256,8 +257,8 @@ function StudioApp() {
   });
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [isExportingVideo, setIsExportingVideo] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [editingCueId, setEditingCueId] = useState<string | null>(null);
@@ -289,8 +290,6 @@ function StudioApp() {
   const [playheadSec, setPlayheadSec] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [saveNonce, setSaveNonce] = useState(0);
-  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [importedImages, setImportedImages] = useState<StoredImageRecord[]>([]);
   const [imageImportError, setImageImportError] = useState<string | null>(null);
   const imageFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -521,7 +520,6 @@ function StudioApp() {
       try {
         persistDraftNow();
         if (seq === saveSeqRef.current) {
-          setLastSavedAt(draft.lastSavedAt);
           setSaveStatus("saved");
         }
       } catch {
@@ -534,7 +532,7 @@ function StudioApp() {
       window.removeEventListener("pagehide", handlePageHide);
       window.removeEventListener("beforeunload", handlePageHide);
     };
-  }, [isRestoring, isSampleProject, project, selection, projectName, languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues, transcriptMeta, waveformPeaks, exportMeta, saveNonce, thumbnailDataUrl]);
+  }, [isRestoring, isSampleProject, project, selection, projectName, languageCode, mode, wordsPerLine, keyterms, addBom, captionSettings, cues, transcriptMeta, waveformPeaks, exportMeta, thumbnailDataUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -617,7 +615,6 @@ function StudioApp() {
               });
             }
             if (draft.lastSavedAt) {
-              setLastSavedAt(draft.lastSavedAt);
               setSaveStatus("saved");
             }
 
@@ -728,7 +725,6 @@ function StudioApp() {
             });
           }
           if (draft.lastSavedAt) {
-            setLastSavedAt(draft.lastSavedAt);
             setSaveStatus("saved");
           }
           setPhase(draft.cues?.length ? "done" : "idle");
@@ -960,37 +956,7 @@ function StudioApp() {
     }
   }, [project?.projectId]);
 
-  const handleSelect = useCallback(
-    (file: File, durationSec: number) => {
-      const kind = getMediaKind(file);
-      if (!kind) return;
 
-      abortRef.current?.abort();
-      abortRef.current = null;
-      retryRef.current = null;
-      progressRef.current = null;
-      setProgress(null);
-      setPhase("idle");
-      setError(null);
-      setHistory({ past: [], present: [], future: [] });
-      lastItemsRef.current = [];
-      setTranscriptMeta(null);
-      styleCacheRef.current = {};
-      syncStyleCacheKeys();
-
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-      const url = URL.createObjectURL(file);
-      objectUrl.current = url;
-      setSelection({ file, url, durationSec, kind });
-      void saveMediaSelection(
-        { name: file.name, type: file.type, blob: file, durationSec, kind },
-        project?.projectId,
-      ).catch((cause) => {
-        setError(cause instanceof Error ? cause.message : "Could not save this media file locally.");
-      });
-    },
-    [project?.projectId],
-  );
 
   const handleRemove = useCallback(() => {
     abortRef.current?.abort();
@@ -1061,8 +1027,20 @@ function StudioApp() {
     }
   }, [mode, selection, languageCode, cues, wordsPerLine, commitCues, syncStyleCacheKeys]);
 
+  useEffect(() => {
+    let mounted = true;
+    void fetchCredits().then((v) => { if (mounted && v) setCreditsRemaining(v.remaining); });
+    const onCredits = (e: Event) => {
+      const d = (e as CustomEvent<{ remaining: number }>).detail;
+      if (d && typeof d.remaining === "number") setCreditsRemaining(d.remaining);
+    };
+    window.addEventListener("captionstudio:credits", onCredits);
+    return () => { mounted = false; window.removeEventListener("captionstudio:credits", onCredits); };
+  }, []);
+
   const handleGenerate = useCallback(async (force = false) => {
-    if (!selection || busy) return;
+    const isBusy = phase === "extracting" || phase === "transcribing" || phase === "building";
+    if (!selection || isBusy) return;
     if (isSampleProject) {
       const key = styleCacheKey(selection.file.name, languageCode, mode);
       const cached = styleCacheRef.current[key];
@@ -1120,7 +1098,6 @@ function StudioApp() {
     }
 
     setError(null);
-    setCopied(false);
     setHistory({ past: [], present: [], future: [] });
     lastItemsRef.current = [];
     const controller = new AbortController();
@@ -1129,10 +1106,21 @@ function StudioApp() {
     progressRef.current = null;
     setProgress(null);
 
+    let generationReservationId: string | null = null;
     try {
       const { chunks, peaks } = await prepareAudioChunks(selection.file);
       setWaveformPeaks(peaks);
       if (controller.signal.aborted) return;
+
+      const reserve = await reserveGenerationCredit();
+      if (!reserve.ok) {
+        dispatchCreditsUpdate(reserve.credits);
+        setError(reserve.error || "You've used all 3 free caption generations.");
+        setPhase("idle");
+        return;
+      }
+      generationReservationId = reserve.reservationId;
+      dispatchCreditsUpdate(reserve.credits);
 
       setPhase("transcribing");
       const result = await orchestrateTranscription({
@@ -1141,6 +1129,7 @@ function StudioApp() {
         languageCode,
         mode,
         keyterms: keyterms.split(",").map((term) => term.trim()).filter(Boolean).slice(0, 50),
+        generationId: generationReservationId,
         signal: controller.signal,
         onProgress: (value) => {
           progressRef.current = value;
@@ -1151,7 +1140,11 @@ function StudioApp() {
         },
       });
 
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        const refunded = await releaseGenerationCredit(generationReservationId);
+        dispatchCreditsUpdate(refunded);
+        return;
+      }
 
       setPhase("building");
       lastItemsRef.current = result.items;
@@ -1162,6 +1155,18 @@ function StudioApp() {
       retryRef.current = result.retryChunk;
 
       const failed = result.chunks.filter((chunk) => chunk.status === "error").length;
+      const succeeded = result.chunks.some((chunk) => chunk.status === "done");
+      if (!succeeded && failed > 0) {
+        const refunded = await releaseGenerationCredit(generationReservationId);
+        dispatchCreditsUpdate(refunded);
+        setError("Caption generation failed. Your free generation was restored. Please try again.");
+        setPhase("idle");
+        return;
+      }
+
+      const committed = await commitGenerationCredit(generationReservationId);
+      dispatchCreditsUpdate(committed);
+
       if (failed > 0) {
         setError(
           `${failed} part${failed === 1 ? "" : "s"} could not be transcribed. Retry ${failed === 1 ? "it" : "them"} below.`,
@@ -1169,11 +1174,21 @@ function StudioApp() {
       }
       setPhase("done");
     } catch (cause) {
-      if ((cause as Error).name === "AbortError" || controller.signal.aborted) return;
+      if ((cause as Error).name === "AbortError" || controller.signal.aborted) {
+        if (generationReservationId) {
+          const refunded = await releaseGenerationCredit(generationReservationId);
+          dispatchCreditsUpdate(refunded);
+        }
+        return;
+      }
+      if (generationReservationId) {
+        const refunded = await releaseGenerationCredit(generationReservationId);
+        dispatchCreditsUpdate(refunded);
+      }
       setError(cause instanceof Error ? cause.message : "Could not generate subtitles. Try again.");
       setPhase("idle");
     }
-  }, [selection, languageCode, mode, keyterms, wordsPerLine, commitCues, isSampleProject]);
+  }, [selection, languageCode, mode, keyterms, wordsPerLine, commitCues, isSampleProject, phase, syncStyleCacheKeys, transcriptMeta?.fileName, transcriptMeta?.languageCode, transcriptMeta?.mode]);
 
   const handleRetryChunk = useCallback(async (chunkIndex: number) => {
     if (!retryRef.current || isSampleProject) return;
@@ -1367,17 +1382,13 @@ function StudioApp() {
   }, [editingCueId]);
 
   const handleExport = useCallback(
-    (format: "srt") => {
+    (format: "srt" | "vtt") => {
       downloadCueFile(getEffectiveCues(), format, addBom, selection?.file.name);
     },
     [getEffectiveCues, addBom, selection],
   );
 
-  const handleCopy = useCallback(async () => {
-    await copyTranscript(cues);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
-  }, [cues]);
+
 
   const exportAbortRef = useRef<AbortController | null>(null);
 
@@ -1495,7 +1506,6 @@ function StudioApp() {
     }
   }, [selection, getEffectiveCues, editingCueId, handleEdit, resolveCaptionFontFamily, project, projectName, languageCode, mode, wordsPerLine, keyterms, addBom, transcriptMeta, waveformPeaks]);
 
-  const activeStyleNote = OUTPUT_STYLES.find((style) => style.value === mode)?.note ?? "";
   const chunkStatuses = useMemo(() => progress?.chunks ?? [], [progress]);
 
   const progressLabel = useMemo(() => {
@@ -1528,7 +1538,7 @@ function StudioApp() {
       styleCacheRef.current[key] = { items, cues: built, wordsPerLine };
       syncStyleCacheKeys();
     }
-  }, [wordsPerLine, phase, transcriptMeta?.mode, selection, transcriptMeta]);
+  }, [wordsPerLine, phase, transcriptMeta, selection, syncStyleCacheKeys]);
 
 
 
@@ -1607,7 +1617,7 @@ function StudioApp() {
           <RotateCcw size={14} aria-hidden="true" /> Dashboard
         </Link>
         {!isSampleProject ? (
-          <button type="button" className={`${styles.secondaryButton} ${styles.topGenerateButton}`} disabled={!selection || busy} onClick={() => void handleGenerate(activeStyleCached)}>
+          <button type="button" className={`${styles.secondaryButton} ${styles.topGenerateButton}`} disabled={!selection || busy || (creditsRemaining === 0 && !activeStyleCached && !isSampleProject)} onClick={() => void handleGenerate(activeStyleCached)} title={creditsRemaining === 0 && !activeStyleCached && !isSampleProject ? "You've used all 3 free caption generations." : undefined}>
             {busy ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
             {busy ? progressLabel : activeStyleCached ? "Regenerate" : "Generation"}
           </button>
@@ -1667,6 +1677,9 @@ function StudioApp() {
         ) : null}
         <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("srt")} title="Text and timing only">
           <FileDown size={14} aria-hidden="true" /> Download .SRT
+        </button>
+        <button type="button" className={styles.secondaryButton} disabled={!cues.length} onClick={() => handleExport("vtt")} title="WebVTT captions (text and timing)">
+          <FileDown size={14} aria-hidden="true" /> Download .VTT
         </button>
         <button type="button" className={styles.primaryButton} disabled={!canExportVideo} onClick={() => void handleDownloadVideo()}>
           {isExportingVideo ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <FileDown size={14} aria-hidden="true" />}

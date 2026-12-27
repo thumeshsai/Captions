@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Show, UserButton } from "@clerk/nextjs";
-import { Film, FolderOpen, LayoutDashboard, Moon, Sun } from "lucide-react";
+import { Film, FolderOpen, LayoutDashboard, Moon, Sun, Zap } from "lucide-react";
 import { ProjectStorageScope } from "@/components/ProjectStorageScope";
+import { DashboardFooter } from "./DashboardFooter";
+import { fetchCredits, type CreditsState } from "@/lib/credits/client";
 import styles from "./Dashboard.module.css";
 
 const navItems = [
@@ -29,6 +31,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isClickScrollingRef = useRef(false);
   const clickScrollTimeoutRef = useRef<number | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [credits, setCredits] = useState<CreditsState | null>(null);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   useEffect(() => {
     const saved = window.localStorage.getItem("captionstudio-theme");
     if (saved === "light" || saved === "dark") {
@@ -43,6 +47,33 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem("captionstudio-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    let mounted = true;
+    void fetchCredits().then((value) => { if (mounted) setCredits(value); });
+    const onCredits = (e: Event) => {
+      const detail = (e as CustomEvent<CreditsState>).detail;
+      if (detail && typeof detail.remaining === "number") setCredits(detail);
+    };
+    window.addEventListener("captionstudio:credits", onCredits);
+    return () => {
+      mounted = false;
+      window.removeEventListener("captionstudio:credits", onCredits);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!creditsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-credits-wrap="true"]')) return;
+      setCreditsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setCreditsOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [creditsOpen]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -187,12 +218,43 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className={styles.topNavRight}>
+            {credits ? (
+              <div className={styles.creditsWrap} data-credits-wrap="true">
+                <button
+                  type="button"
+                  className={styles.creditsBtn}
+                  onClick={() => setCreditsOpen((v) => !v)}
+                  aria-expanded={creditsOpen}
+                  aria-haspopup="dialog"
+                  aria-label={`${credits.remaining} free credits remaining`}
+                >
+                  <Zap size={14} aria-hidden="true" />
+                  <span className={styles.creditsTextFull}>{credits.remaining} Free Credit{credits.remaining === 1 ? "" : "s"}</span>
+                  <span className={styles.creditsTextShort}>{credits.remaining}</span>
+                </button>
+                {creditsOpen ? (
+                  <div className={styles.creditsPopover} role="dialog" aria-label="Free credits">
+                    <p className={styles.creditsPopoverTitle}>Free credits</p>
+                    <div className={styles.creditsRow}><span>Total free credits</span><strong>{credits.total}</strong></div>
+                    <div className={styles.creditsRow}><span>Credits used</span><strong>{credits.used}</strong></div>
+                    <div className={styles.creditsRow}><span>Credits remaining</span><strong>{credits.remaining}</strong></div>
+                    <div className={styles.creditsRow}><span>Used per generation</span><strong>1 credit</strong></div>
+                    <p className={styles.creditsNote}>You get 3 free credits. 1 credit is used for each new caption generation (including regenerate or a new language/style generation). Editing, styling, previewing, and exporting existing captions are free.</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="button"
               className={styles.themeToggle}
               aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
               aria-pressed={theme === "light"}
-              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              onClick={() => {
+                const root = document.documentElement;
+                root.classList.add("theme-transition");
+                setTheme((t) => (t === "dark" ? "light" : "dark"));
+                window.setTimeout(() => root.classList.remove("theme-transition"), 360);
+              }}
             >
               {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
             </button>
@@ -202,6 +264,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <main className={`${styles.content} ${isDashboardPage ? styles.contentScrollSpy : ""}`}>
           <ProjectStorageScope allowAnonymous>{children}</ProjectStorageScope>
         </main>
+
+        <DashboardFooter variant="compact" />
 
         <nav className={styles.mobileTabBar} aria-label="Primary">
           {navItems.map((item) => {

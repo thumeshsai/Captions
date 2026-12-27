@@ -51,7 +51,7 @@ function isAbortError(error: unknown): boolean {
 
 async function requestChunk(
   chunk: { index: number; startSec: number; wav: Blob },
-  options: Pick<TranscribeOrchestrationOptions, "languageCode" | "mode" | "keyterms" | "signal">,
+  options: Pick<TranscribeOrchestrationOptions, "languageCode" | "mode" | "keyterms" | "signal" | "generationId">,
 ): Promise<NormalizedChunkResult> {
   const form = new FormData();
   form.append("file", chunk.wav, `chunk-${chunk.index}.wav`);
@@ -59,6 +59,9 @@ async function requestChunk(
   form.append("startSec", String(chunk.startSec));
   form.append("language_code", options.languageCode);
   form.append("mode", options.mode);
+  if (options.generationId) {
+    form.append("generationId", options.generationId);
+  }
   if (options.keyterms.length > 0) {
     form.append("keyterms", JSON.stringify(options.keyterms));
   }
@@ -159,6 +162,7 @@ export async function orchestrateTranscription(
             languageCode: options.languageCode,
             mode: options.mode,
             keyterms: options.keyterms,
+            generationId: options.generationId,
             signal: controller.signal,
           },
         );

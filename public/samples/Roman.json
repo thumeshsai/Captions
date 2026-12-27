@@ -1,0 +1,378 @@
+{
+  "items": [
+    {
+      "text": "Thanu chesina",
+      "start": 0.553,
+      "end": 1.362
+    },
+    {
+      "text": "papalu gnapakaniki",
+      "start": 1.376,
+      "end": 2.65
+    },
+    {
+      "text": "vachi kumilipothe",
+      "start": 2.652,
+      "end": 3.651
+    },
+    {
+      "text": "rakshinchevadu",
+      "start": 3.651,
+      "end": 4.401
+    },
+    {
+      "text": "undadu.",
+      "start": 4.439,
+      "end": 4.822
+    },
+    {
+      "text": "Anayasanga",
+      "start": 5.561,
+      "end": 6.777
+    },
+    {
+      "text": "vellipovadam antha",
+      "start": 6.777,
+      "end": 7.69
+    },
+    {
+      "text": "goppadi ani",
+      "start": 7.69,
+      "end": 8.31
+    },
+    {
+      "text": "ivvagaligina vadu",
+      "start": 8.31,
+      "end": 9.19
+    },
+    {
+      "text": "Shankarudu okkade.",
+      "start": 9.19,
+      "end": 10.195
+    },
+    {
+      "text": "Anduke bratikinanta",
+      "start": 10.944,
+      "end": 12.201
+    },
+    {
+      "text": "kalam dharmanni",
+      "start": 12.231,
+      "end": 13.182
+    },
+    {
+      "text": "pattukuni",
+      "start": 13.215,
+      "end": 13.636
+    },
+    {
+      "text": "bratikinavadu",
+      "start": 13.643,
+      "end": 14.506
+    },
+    {
+      "text": "evari daggara cheyyi",
+      "start": 15.223,
+      "end": 16.498
+    },
+    {
+      "text": "chapakunda brati ki",
+      "start": 16.498,
+      "end": 17.885
+    },
+    {
+      "text": "evaritho.",
+      "start": 18.3,
+      "end": 18.713
+    }
+  ],
+  "cues": [
+    {
+      "id": "cue-1",
+      "start": 0.553,
+      "end": 1.362,
+      "text": "Thanu chesina",
+      "words": [
+        {
+          "text": "Thanu",
+          "start": 0.553,
+          "end": 0.873
+        },
+        {
+          "text": "chesina",
+          "start": 0.873,
+          "end": 1.362
+        }
+      ]
+    },
+    {
+      "id": "cue-2",
+      "start": 1.376,
+      "end": 2.65,
+      "text": "papalu gnapakaniki",
+      "words": [
+        {
+          "text": "papalu",
+          "start": 1.376,
+          "end": 1.895
+        },
+        {
+          "text": "gnapakaniki",
+          "start": 1.895,
+          "end": 2.65
+        }
+      ]
+    },
+    {
+      "id": "cue-3",
+      "start": 2.652,
+      "end": 3.651,
+      "text": "vachi kumilipothe",
+      "words": [
+        {
+          "text": "vachi",
+          "start": 2.652,
+          "end": 2.962
+        },
+        {
+          "text": "kumilipothe",
+          "start": 2.988,
+          "end": 3.651
+        }
+      ]
+    },
+    {
+      "id": "cue-4",
+      "start": 3.651,
+      "end": 4.401,
+      "text": "rakshinchevadu",
+      "words": [
+        {
+          "text": "rakshinchevadu",
+          "start": 3.651,
+          "end": 4.401
+        }
+      ]
+    },
+    {
+      "id": "cue-5",
+      "start": 4.439,
+      "end": 4.822,
+      "text": "undadu.",
+      "words": [
+        {
+          "text": "undadu.",
+          "start": 4.439,
+          "end": 4.822
+        }
+      ]
+    },
+    {
+      "id": "cue-6",
+      "start": 5.561,
+      "end": 6.777,
+      "text": "Anayasanga",
+      "words": [
+        {
+          "text": "Anayasanga",
+          "start": 5.561,
+          "end": 6.777
+        }
+      ]
+    },
+    {
+      "id": "cue-7",
+      "start": 6.777,
+      "end": 7.69,
+      "text": "vellipovadam antha",
+      "words": [
+        {
+          "text": "vellipovadam",
+          "start": 6.777,
+          "end": 7.442
+        },
+        {
+          "text": "antha",
+          "start": 7.464,
+          "end": 7.69
+        }
+      ]
+    },
+    {
+      "id": "cue-8",
+      "start": 7.69,
+      "end": 8.31,
+      "text": "goppadi ani",
+      "words": [
+        {
+          "text": "goppadi",
+          "start": 7.69,
+          "end": 8.1
+        },
+        {
+          "text": "ani",
+          "start": 8.108,
+          "end": 8.31
+        }
+      ]
+    },
+    {
+      "id": "cue-9",
+      "start": 8.31,
+      "end": 9.19,
+      "text": "ivvagaligina vadu",
+      "words": [
+        {
+          "text": "ivvagaligina",
+          "start": 8.31,
+          "end": 8.91
+        },
+        {
+          "text": "vadu",
+          "start": 8.945,
+          "end": 9.19
+        }
+      ]
+    },
+    {
+      "id": "cue-10",
+      "start": 9.19,
+      "end": 10.195,
+      "text": "Shankarudu okkade.",
+      "words": [
+        {
+          "text": "Shankarudu",
+          "start": 9.19,
+          "end": 9.722
+        },
+        {
+          "text": "okkade.",
+          "start": 9.744,
+          "end": 10.195
+        }
+      ]
+    },
+    {
+      "id": "cue-11",
+      "start": 10.944,
+      "end": 12.201,
+      "text": "Anduke bratikinanta",
+      "words": [
+        {
+          "text": "Anduke",
+          "start": 10.944,
+          "end": 11.402
+        },
+        {
+          "text": "bratikinanta",
+          "start": 11.41,
+          "end": 12.201
+        }
+      ]
+    },
+    {
+      "id": "cue-12",
+      "start": 12.231,
+      "end": 13.182,
+      "text": "kalam dharmanni",
+      "words": [
+        {
+          "text": "kalam",
+          "start": 12.231,
+          "end": 12.597
+        },
+        {
+          "text": "dharmanni",
+          "start": 12.597,
+          "end": 13.182
+        }
+      ]
+    },
+    {
+      "id": "cue-13",
+      "start": 13.215,
+      "end": 13.636,
+      "text": "pattukuni",
+      "words": [
+        {
+          "text": "pattukuni",
+          "start": 13.215,
+          "end": 13.636
+        }
+      ]
+    },
+    {
+      "id": "cue-14",
+      "start": 13.643,
+      "end": 14.506,
+      "text": "bratikinavadu",
+      "words": [
+        {
+          "text": "bratikinavadu",
+          "start": 13.643,
+          "end": 14.506
+        }
+      ]
+    },
+    {
+      "id": "cue-15",
+      "start": 15.223,
+      "end": 16.498,
+      "text": "evari daggara cheyyi",
+      "words": [
+        {
+          "text": "evari",
+          "start": 15.223,
+          "end": 15.602
+        },
+        {
+          "text": "daggara",
+          "start": 15.602,
+          "end": 16.111
+        },
+        {
+          "text": "cheyyi",
+          "start": 16.111,
+          "end": 16.498
+        }
+      ]
+    },
+    {
+      "id": "cue-16",
+      "start": 16.498,
+      "end": 17.885,
+      "text": "chapakunda brati ki",
+      "words": [
+        {
+          "text": "chapakunda",
+          "start": 16.498,
+          "end": 17.282
+        },
+        {
+          "text": "brati",
+          "start": 17.292,
+          "end": 17.579
+        },
+        {
+          "text": "ki",
+          "start": 17.579,
+          "end": 17.885
+        }
+      ]
+    },
+    {
+      "id": "cue-17",
+      "start": 18.3,
+      "end": 18.713,
+      "text": "evaritho.",
+      "words": [
+        {
+          "text": "evaritho.",
+          "start": 18.3,
+          "end": 18.713
+        }
+      ]
+    }
+  ],
+  "wordsPerLine": 3
+}

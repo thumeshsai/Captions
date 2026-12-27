@@ -1,11 +1,13 @@
-import type { Metadata, Viewport } from "next";
+﻿import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import {
   Bitter,
+  Bricolage_Grotesque,
   Cormorant_Garamond,
   Inter,
   JetBrains_Mono,
   Manrope,
+  NTR,
 } from "next/font/google";
 import "./globals.css";
 
@@ -41,6 +43,20 @@ const bitter = Bitter({
   subsets: ["latin"],
   weight: ["800"],
   variable: "--font-bitter",
+  display: "swap",
+});
+
+const bricolageGrotesque = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["800"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
+
+const ntr = NTR({
+  subsets: ["telugu"],
+  weight: ["400"],
+  variable: "--font-ntr",
   display: "swap",
 });
 
@@ -124,7 +140,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/dashboard"
       signUpFallbackRedirectUrl="/dashboard"
-      afterSignOutUrl="/dashboard"
+      afterSignOutUrl="/"
     >
       <html
         lang="en"
@@ -134,6 +150,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           manrope.variable,
           cormorantGaramond.variable,
           bitter.variable,
+          bricolageGrotesque.variable,
+          ntr.variable,
         ].join(" ")}
       >
         <body suppressHydrationWarning>{children}</body>

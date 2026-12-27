@@ -22,7 +22,7 @@
 .brandMark {
   display: grid;
   place-items: center;
-  color: #FFD166;
+  color: var(--color-primary);
   flex: 0 0 auto;
 }
 
@@ -44,7 +44,7 @@
 }
 
 .brandName span {
-  color: #FFD166;
+  color: var(--color-primary);
 }
 
 .saveStatus, .saveIndicator {
@@ -56,7 +56,7 @@
   margin-left: 8px;
   border: 0;
   background: transparent;
-  color: #FFD166;
+  color: var(--color-primary);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -74,12 +74,12 @@
   letter-spacing: 0.02em;
 }
 .sampleBadge {
-  color: #FFD166;
+  color: var(--color-primary);
   background: rgba(255, 209, 102, 0.10);
   border: 1px solid rgba(255, 209, 102, 0.24);
 }
 .exportNotice {
-  color: #FFD166;
+  color: var(--color-primary);
   background: rgba(255, 209, 102, 0.08);
   border: 1px solid rgba(255, 209, 102, 0.18);
 }
@@ -140,12 +140,12 @@
 
 .topSelect option:checked {
   background: #2a2418;
-  color: #FFD166;
+  color: var(--color-primary);
 }
 
 .topGenerateButton {
   background: rgba(255, 209, 102, 0.10);
-  color: #FFD166;
+  color: var(--color-primary);
   border-color: rgba(255, 209, 102, 0.30);
 }
 
@@ -180,7 +180,7 @@
 
 .primaryButton {
   background: var(--accent);
-  color: #0C0B0A;
+  color: var(--bg);
   border-color: var(--accent);
 }
 
@@ -211,7 +211,7 @@
   width: 100%;
   justify-content: center;
   background: rgba(255, 209, 102, 0.10);
-  color: #FFD166;
+  color: var(--color-primary);
   border-color: rgba(255, 209, 102, 0.28);
 }
 
@@ -788,13 +788,13 @@
 }
 .fontChip:focus-visible,
 .secondaryBtn:focus-visible {
-  outline: 2px solid #FFD166;
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 .fontChipActive,
 .fontChipActive:hover {
   border-color: rgba(255,209,102,0.78);
-  color: #FFD166;
+  color: var(--color-primary);
   background: rgba(255,209,102,0.14);
   box-shadow: 0 0 0 1px rgba(255,209,102,0.16), inset 0 0 0 1px rgba(255,209,102,0.12);
 }
@@ -927,10 +927,10 @@
   font-size: 12px;
 }
 .styleDropdownButton:hover:not(:disabled) { background: rgba(255,255,255,0.06); border-color: rgba(255,209,102,0.32); }
-.styleDropdownButton:focus-visible { outline: 2px solid #FFD166; outline-offset: 2px; }
+.styleDropdownButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .styleDropdownButtonDisabled { opacity: 0.55; cursor: not-allowed; }
 .styleDropdownValue { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.styleDropdownSavedIcon { color: #FFD166; flex-shrink: 0; }
+.styleDropdownSavedIcon { color: var(--color-primary); flex-shrink: 0; }
 .styleDropdownChevron { color: #B5AFA4; transition: transform 120ms ease; flex-shrink: 0; }
 .styleDropdownChevronOpen { transform: rotate(180deg); }
 
@@ -979,12 +979,12 @@
   border-radius: 999px;
   background: rgba(255,209,102,0.12);
   border: 1px solid rgba(255,209,102,0.28);
-  color: #FFD166;
+  color: var(--color-primary);
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
 }
-.styleSelectedCheck { color: #FFD166; }
+.styleSelectedCheck { color: var(--color-primary); }
 .styleSelectedCheckPlaceholder { width: 14px; height: 14px; display: inline-block; }
 
 
@@ -1009,12 +1009,16 @@
   background-size: 9px 9px;
   -webkit-mask-image: radial-gradient(circle at center, #000 30%, rgba(0,0,0,0.75) 55%, transparent 75%);
   mask-image: radial-gradient(circle at center, #000 30%, rgba(0,0,0,0.75) 55%, transparent 75%);
-  box-shadow: 0 0 0 1px rgba(255,209,102,0.18), 0 0 48px rgba(255,209,102,0.14);
-  animation: halftoneOrbPulse 1.8s ease-in-out infinite;
+  box-shadow: 0 0 0 1px rgba(255,209,102,0.18), 0 0 48px rgba(255,209,102,0.22);
+  animation: halftoneOrbPulse 1.8s ease-in-out infinite, halftoneOrbDrift 8s linear infinite;
 }
 @keyframes halftoneOrbPulse {
-  0%, 100% { transform: scale(0.96); opacity: 0.85; }
-  50% { transform: scale(1.03); opacity: 1; }
+  0%, 100% { transform: scale(0.96); opacity: 0.85; filter: drop-shadow(0 0 0 rgba(255,209,102,0)); }
+  50% { transform: scale(1.03); opacity: 1; filter: drop-shadow(0 0 14px rgba(255,209,102,0.35)); }
+}
+@keyframes halftoneOrbDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 36px 36px; }
 }
 
 /* Responsive adjustments */
@@ -1101,7 +1105,7 @@
   border-radius: 999px;
   border: 1px solid rgba(255, 209, 102, 0.35);
   background: rgba(255, 209, 102, 0.08);
-  color: #FFD166;
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -1116,9 +1120,9 @@
   min-height: 44px;
   padding: 0 18px;
   border-radius: 12px;
-  border: 1px solid #FFD166;
-  background: #FFD166;
-  color: #0C0B0A;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--bg);
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -1142,7 +1146,7 @@
 .saveRetry {
   border: 0;
   background: transparent;
-  color: #FFD166;
+  color: var(--color-primary);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -1156,8 +1160,88 @@
   border-radius: 999px;
   border: 1px solid rgba(255, 209, 102, 0.25);
   background: rgba(255, 209, 102, 0.06);
-  color: #FFD166;
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+/* Effects panel */
+.effectsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.effectRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.03);
+}
+
+.effectRowSelected {
+  border-color: rgba(217, 119, 87, 0.7);
+  background: rgba(217, 119, 87, 0.08);
+}
+
+.effectRowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.effectType {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: #f2ece2;
+}
+
+.effectMeta {
+  font-size: 12px;
+  color: #a9a195;
+  font-variant-numeric: tabular-nums;
+}
+
+.effectDelete {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+  color: #d8d2c8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.effectDelete:hover {
+  background: rgba(255,255,255,0.12);
+}
+
+.effectEditor {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .effectRow {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .effectDelete {
+    align-self: flex-start;
+  }
 }

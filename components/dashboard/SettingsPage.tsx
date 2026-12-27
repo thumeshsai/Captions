@@ -2,6 +2,7 @@
 
 import { Show, SignInButton } from "@clerk/nextjs";
 import { useState } from "react";
+import { DashboardBackLink } from "./DashboardBackLink";
 import styles from "./Dashboard.module.css";
 
 export function SettingsPage() {
@@ -13,6 +14,7 @@ export function SettingsPage() {
 
   return (
     <>
+      <DashboardBackLink />
       <section className={styles.welcome}>
         <p className={styles.eyebrow}>Workspace</p>
         <h1 className={styles.heading}>Settings</h1>

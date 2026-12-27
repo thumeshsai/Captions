@@ -21,6 +21,7 @@ const PUNCHLINE_IDS = [
   "aurora-word",
   "serif-story",
   "hero-line",
+  "hero-stack",
   "glow-word",
   "line-chips",
   "terminal-type",
@@ -28,11 +29,11 @@ const PUNCHLINE_IDS = [
 ] as const;
 
 describe("caption style presets", () => {
-  it("exposes the 20 Punchline presets in order", () => {
+  it("exposes the Punchline presets in order", () => {
     const punchline = CAPTION_STYLE_PRESETS.filter((p) => p.group === "Punchline");
     expect(punchline.map((p) => p.id)).toEqual(PUNCHLINE_IDS);
-    // Tight Grotesk is an additional Clean preset. Telugu Serif is a Telugu preset.
-    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual([...PUNCHLINE_IDS, "tight-grotesk", "telugu-serif"]);
+    // Tight Grotesk and Festive Gold are Clean presets. Telugu Serif and Telugu Native are Telugu presets.
+    expect(CAPTION_STYLE_PRESETS.map((p) => p.id)).toEqual([...PUNCHLINE_IDS, "tight-grotesk", "telugu-serif", "telugu-native-ntr", "festive-gold"]);
   });
 
   it("gives every preset required defaults", () => {

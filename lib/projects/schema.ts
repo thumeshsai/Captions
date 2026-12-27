@@ -37,7 +37,8 @@ export function isProjectEditorDraft(v: unknown): v is ProjectEditorDraft {
     && isString(v.fileName)
     && (v.mediaKind === "video" || v.mediaKind === "audio")
     && isNumber(v.durationSec)
-    && Array.isArray(v.cues);
+    && Array.isArray(v.cues)
+    && (v.effects === undefined || Array.isArray(v.effects));
 }
 
 export function parseProjectRecords(raw: unknown): ProjectRecord[] {

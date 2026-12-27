@@ -26,8 +26,14 @@ export async function PUT(request: Request) {
     if (!Array.isArray(body.projects)) {
       return NextResponse.json({ error: "Invalid projects payload." }, { status: 400 });
     }
+    const projects = body.projects.filter(
+      (p): p is Record<string, unknown> => !!p && typeof p === "object" && typeof (p as { projectId?: unknown }).projectId === "string",
+    );
+    if (projects.length !== body.projects.length) {
+      return NextResponse.json({ error: "Invalid projects payload." }, { status: 400 });
+    }
     // Only store records owned by this authenticated user context (server keys by userId).
-    await putProjects(userId, body.projects as Record<string, unknown>[]);
+    await putProjects(userId, projects);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     const status = typeof (e as { status?: unknown }).status === "number" ? (e as { status: number }).status : 500;

@@ -1,6 +1,7 @@
 import type { Cue, WordsPerLine } from "@/lib/subtitles/types";
 import type { LanguageCode, TranscribeMode, TranscriptItem } from "@/lib/sarvam/types";
 import type { CaptionSettings } from "@/lib/timeline/types";
+import type { VideoEffect } from "@/lib/effects/types";
 
 export type ProjectType = "upload" | "sample";
 
@@ -71,6 +72,7 @@ export type ProjectEditorDraft = {
   addBom: boolean;
   captionSettings: CaptionSettings;
   cues: Cue[];
+  effects?: VideoEffect[];
   transcriptItems: TranscriptItem[];
   transcriptMeta: { fileName: string; mode: TranscribeMode; languageCode: LanguageCode } | null;
   styleCache: StyleCache;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { SarvamApiError } from "@/lib/sarvam/types";
+import { hasValidReservation } from "@/lib/server/creditsStore";
 import { createRateLimiter } from "@/lib/security/rateLimit";
 import { transcribeChunk } from "@/lib/sarvam/client";
 import { validateTranscribeForm } from "@/lib/sarvam/validate";
@@ -44,8 +45,9 @@ export async function POST(request: Request) {
       );
     }
   } catch (error) {
-    // Fail closed on limiter errors in production? Prefer fail-open with log to avoid blocking legit users.
+    // Fail closed to avoid bypassing abuse protection when the limiter backend is unavailable.
     console.error("[transcribe] rate limiter error", error);
+    return errorResponse("Transcription is temporarily unavailable. Please try again.", 503, { code: "RATE_LIMIT_UNAVAILABLE" });
   }
 
   let form: FormData;
@@ -58,6 +60,15 @@ export async function POST(request: Request) {
   const projectType = form.get("projectType");
   if (projectType === "sample") {
     return errorResponse("Sample projects cannot use AI transcription.", 403, { code: "SAMPLE_PROJECT_NO_AI" });
+  }
+
+  const reservationId = String(form.get("generationId") ?? form.get("reservationId") ?? "").trim();
+  if (!reservationId) {
+    return errorResponse("A free caption generation credit is required before starting transcription.", 403, { code: "CREDIT_RESERVATION_REQUIRED", credits: null });
+  }
+  const allowed = await hasValidReservation(userId, reservationId);
+  if (!allowed) {
+    return errorResponse("This caption generation is not authorized or has expired. Please start generation again.", 403, { code: "CREDIT_RESERVATION_INVALID" });
   }
 
   const validated = validateTranscribeForm(form);
