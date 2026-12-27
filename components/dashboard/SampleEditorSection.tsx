@@ -24,7 +24,7 @@ const SAMPLE_CONFIGS: SampleConfig[] = [
     video: "/samples/Main.mp4",
     files: {
       te: "/samples/captions/Demo-Native.json",
-      en: "/samples/captions/English.json",
+      en: "/samples/captions/english.json",
       tg: "/samples/captions/Demo-Roman.json",
     },
   },
