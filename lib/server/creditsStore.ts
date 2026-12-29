@@ -1,10 +1,32 @@
-﻿import { randomUUID } from "crypto";
+﻿import { createHmac, randomUUID } from "crypto";
 import { auth } from "@clerk/nextjs/server";
 
 const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const TOTAL_FREE = 3;
 const RESERVATION_TTL_MS = 15 * 60 * 1000;
+const SIGNING_SECRET = process.env.CREDITS_SIGNING_SECRET || process.env.CLERK_SECRET_KEY || "captionstudio-dev-secret";
+
+function signReservationToken(userId: string, reservationId: string, createdAt: number): string {
+  const payload = `${userId}.${reservationId}.${createdAt}`;
+  const sig = createHmac("sha256", SIGNING_SECRET).update(payload).digest("base64url");
+  return `v1.${createdAt}.${reservationId}.${sig}`;
+}
+
+function verifyReservationToken(userId: string, token: string): { reservationId: string; createdAt: number } | null {
+  if (!token.startsWith("v1.")) return null;
+  const parts = token.split(".");
+  if (parts.length !== 4) return null;
+  const createdAt = Number(parts[1]);
+  const reservationId = parts[2];
+  const sig = parts[3];
+  if (!Number.isFinite(createdAt) || !reservationId || !sig) return null;
+  const expected = createHmac("sha256", SIGNING_SECRET).update(`${userId}.${reservationId}.${createdAt}`).digest("base64url");
+  if (sig !== expected) return null;
+  if (Date.now() - createdAt > RESERVATION_TTL_MS) return null;
+  return { reservationId, createdAt };
+}
+
 // No per-user exemption: every signed-in user gets the same free credit allowance.
 async function isExemptUser(): Promise<boolean> {
   return false;
@@ -106,8 +128,10 @@ export async function reserveCredit(userId: string): Promise<{ ok: true; reserva
     if (state.remaining <= 0) return { ok: false, credits: { ...state }, code: "NO_CREDITS" };
     state.used += 1;
     state.remaining -= 1;
-    const reservationId = randomUUID();
-    mem.reservations.set(reservationKey(userId, reservationId), { id: reservationId, userId, status: "reserved", createdAt: Date.now() });
+    const rawId = randomUUID();
+    const createdAt = Date.now();
+    const reservationId = signReservationToken(userId, rawId, createdAt);
+    mem.reservations.set(reservationKey(userId, rawId), { id: rawId, userId, status: "reserved", createdAt });
     mem.credits.set(userId, state);
     return { ok: true, reservationId, credits: { ...state } };
   }
@@ -153,9 +177,14 @@ export async function releaseCredit(userId: string, reservationId: string): Prom
   if (!reservationId) return { ok: false, credits: await getCredits(userId), released: false };
   if (!hasUpstash()) {
     const state = memInit(userId);
-    const key = reservationKey(userId, reservationId);
+    const signed = verifyReservationToken(userId, reservationId);
+    const rawId = signed?.reservationId ?? reservationId;
+    const key = reservationKey(userId, rawId);
     const res = mem.reservations.get(key);
-    if (!res || res.status !== "reserved") return { ok: true, credits: { ...state }, released: false };
+    if (!res || res.status !== "reserved") {
+      // Stateless token (serverless) or already settled: treat as idempotent success.
+      return { ok: true, credits: { ...state }, released: Boolean(signed) };
+    }
     res.status = "released";
     mem.reservations.set(key, res);
     state.used = Math.max(0, state.used - 1);
@@ -196,9 +225,13 @@ export async function commitCredit(userId: string, reservationId: string): Promi
   if (!reservationId) return { ok: false, credits: await getCredits(userId), committed: false };
   if (!hasUpstash()) {
     const state = memInit(userId);
-    const key = reservationKey(userId, reservationId);
+    const signed = verifyReservationToken(userId, reservationId);
+    const rawId = signed?.reservationId ?? reservationId;
+    const key = reservationKey(userId, rawId);
     const res = mem.reservations.get(key);
-    if (!res || res.status !== "reserved") return { ok: true, credits: { ...state }, committed: false };
+    if (!res || res.status !== "reserved") {
+      return { ok: true, credits: { ...state }, committed: Boolean(signed) };
+    }
     res.status = "committed";
     mem.reservations.set(key, res);
     return { ok: true, credits: { ...state }, committed: true };
@@ -231,6 +264,9 @@ export async function hasValidReservation(userId: string, reservationId: string)
   if (await isExemptUser()) return true;
   if (!reservationId) return false;
   if (!hasUpstash()) {
+    // Stateless signed token works on serverless (Vercel) where memory is not shared.
+    const signed = verifyReservationToken(userId, reservationId);
+    if (signed) return true;
     const res = mem.reservations.get(reservationKey(userId, reservationId));
     if (!res) return false;
     if (res.status === "reserved") return (Date.now() - res.createdAt) <= RESERVATION_TTL_MS;
