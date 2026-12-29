@@ -110,6 +110,7 @@
 
 .topSelect {
   min-width: 150px;
+  max-width: 100%;
   min-height: 36px;
   border: 1px solid rgba(255, 209, 102, 0.24);
   border-radius: 10px;
@@ -1064,6 +1065,7 @@
     justify-content: space-between;
     width: 100%;
   }
+  .topSelect { min-width: 0; width: 100%; }
   .styleDropdownButton { width: 100%; }
   .styleDropdownPopover { width: 100%; left: 0; right: 0; }
   .primaryButton,
