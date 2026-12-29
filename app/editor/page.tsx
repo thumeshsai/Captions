@@ -1159,7 +1159,8 @@ function StudioApp() {
       if (!succeeded && failed > 0) {
         const refunded = await releaseGenerationCredit(generationReservationId);
         dispatchCreditsUpdate(refunded);
-        setError("Caption generation failed. Your free generation was restored. Please try again.");
+        const firstError = result.chunks.find((chunk) => chunk.status === "error" && chunk.error)?.error;
+        setError(firstError ? `Caption generation failed: ${firstError} (Your free generation was restored.)` : "Caption generation failed. Your free generation was restored. Please try again.");
         setPhase("idle");
         return;
       }
