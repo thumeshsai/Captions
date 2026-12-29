@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Show, UserButton } from "@clerk/nextjs";
-import { Film, FolderOpen, LayoutDashboard, Moon, Sun, Zap } from "lucide-react";
+import { FolderOpen, LayoutDashboard, Zap } from "lucide-react";
 import { ProjectStorageScope } from "@/components/ProjectStorageScope";
 import { DashboardFooter } from "./DashboardFooter";
 import { fetchCredits, type CreditsState } from "@/lib/credits/client";
@@ -13,14 +13,12 @@ import styles from "./Dashboard.module.css";
 const navItems = [
   { id: "dashboard-home", href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "my-projects", href: "/dashboard/projects", label: "My Projects", icon: FolderOpen },
-  { id: "sample-videos", href: "/dashboard/samples", label: "Sample Videos", icon: Film },
 ] as const;
 
 type SectionId = (typeof navItems)[number]["id"];
 
 function getSectionIdFromPath(pathname: string): SectionId {
   if (pathname.startsWith("/dashboard/projects")) return "my-projects";
-  if (pathname.startsWith("/dashboard/samples")) return "sample-videos";
   return "dashboard-home";
 }
 
@@ -30,23 +28,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [activeId, setActiveId] = useState<SectionId>(getSectionIdFromPath(pathname));
   const isClickScrollingRef = useRef(false);
   const clickScrollTimeoutRef = useRef<number | null>(null);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [credits, setCredits] = useState<CreditsState | null>(null);
   const [creditsOpen, setCreditsOpen] = useState(false);
-  useEffect(() => {
-    const saved = window.localStorage.getItem("captionstudio-theme");
-    if (saved === "light" || saved === "dark") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate theme from localStorage after mount to avoid SSR mismatch
-      setTheme(saved);
-    }
-  }, []);
 
   const isDashboardPage = pathname === "/dashboard";
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("captionstudio-theme", theme);
-  }, [theme]);
+    document.documentElement.dataset.theme = "dark";
+    document.documentElement.dataset.dashboardTheme = "dark";
+    window.localStorage.setItem("captionstudio-theme", "dark");
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -176,7 +167,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }, [isDashboardPage]);
 
   return (
-    <div className={styles.page} data-theme={theme}>
+    <div className={styles.page} data-theme="dark">
       <div className={styles.shell}>
         <header className={styles.topNav}>
           <div className={styles.navGlow} aria-hidden="true" />
@@ -244,20 +235,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 ) : null}
               </div>
             ) : null}
-            <button
-              type="button"
-              className={styles.themeToggle}
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              aria-pressed={theme === "light"}
-              onClick={() => {
-                const root = document.documentElement;
-                root.classList.add("theme-transition");
-                setTheme((t) => (t === "dark" ? "light" : "dark"));
-                window.setTimeout(() => root.classList.remove("theme-transition"), 360);
-              }}
-            >
-              {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-            </button>
           </div>
         </header>
 
@@ -266,19 +243,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </main>
 
         <DashboardFooter variant="compact" />
-
-        <nav className={styles.mobileTabBar} aria-label="Primary">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeId === item.id;
-            return (
-              <Link key={item.id} href={`${item.href}#${item.id}`} prefetch onMouseEnter={() => router.prefetch(item.href)} onClick={(e) => handleNavClick(e, item)} className={`${styles.mobileTab} ${active ? styles.mobileTabActive : ""}`} aria-current={active ? "true" : undefined} aria-label={item.label} title={item.label}>
-                <Icon size={20} aria-hidden="true" />
-                <span className={styles.mobileTabLabel}>{item.label === "My Projects" ? "Projects" : item.label === "Sample Videos" ? "Samples" : item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
       </div>
     </div>
   );
