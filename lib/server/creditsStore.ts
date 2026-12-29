@@ -1,22 +1,13 @@
 ﻿import { randomUUID } from "crypto";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 
 const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const TOTAL_FREE = 3;
 const RESERVATION_TTL_MS = 15 * 60 * 1000;
-const EXEMPT_EMAILS = new Set(["thumeshsai8989@gmail.com"]);
-
+// No per-user exemption: every signed-in user gets the same free credit allowance.
 async function isExemptUser(): Promise<boolean> {
-  try {
-    const user = await currentUser();
-    const emails = (user?.emailAddresses ?? [])
-      .map((e) => e.emailAddress?.toLowerCase())
-      .filter((e): e is string => Boolean(e));
-    return emails.some((e) => EXEMPT_EMAILS.has(e));
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 type CreditState = { total: number; used: number; remaining: number };
