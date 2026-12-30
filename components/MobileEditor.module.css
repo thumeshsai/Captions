@@ -16,6 +16,7 @@
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 .topBar {
@@ -235,6 +236,7 @@
   align-items: flex-end;
   justify-content: center;
   z-index: 60;
+  overscroll-behavior: none;
 }
 .sheet {
   width: min(100vw, 720px);
@@ -251,6 +253,8 @@
   overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom);
   animation: sheetIn 200ms ease-out;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .sheetExpanded { height: 75dvh; }
 .sheetHandleArea {
@@ -273,6 +277,9 @@
   gap: 12px;
   padding: 4px 16px 12px;
   border-bottom: 1px solid rgba(255,255,255,0.07);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .sheetTitle {
   margin: 0;
@@ -296,7 +303,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   padding: 12px 16px 16px;
   touch-action: pan-y;

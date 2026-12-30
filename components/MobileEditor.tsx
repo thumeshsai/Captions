@@ -69,7 +69,8 @@ export function MobileEditor(props: MobileEditorProps) {
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{ startY: number; startExpanded: boolean; dy: number; dragging: boolean } | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ startY: number; startExpanded: boolean; dy: number; dragging: boolean; fromBody: boolean } | null>(null);
 
   const toggleTool = (tool: ToolId) => {
     setOpenTool((cur) => (cur === tool ? null : tool));
@@ -97,20 +98,38 @@ export function MobileEditor(props: MobileEditorProps) {
 
   const onHandlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    dragRef.current = { startY: e.clientY, startExpanded: sheetExpanded, dy: 0, dragging: true };
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button')) return;
+    dragRef.current = { startY: e.clientY, startExpanded: sheetExpanded, dy: 0, dragging: true, fromBody: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onHandlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     if (!d?.dragging) return;
     d.dy = e.clientY - d.startY;
+    if (d.fromBody) {
+      // only treat as sheet drag when pulling down from top
+      if (d.dy < 8) return;
+      const body = bodyRef.current;
+      if (body && body.scrollTop > 0) return;
+    }
   };
   const onHandlePointerUp = () => {
     const d = dragRef.current;
     if (!d) return;
     const dy = d.dy;
+    const fromBody = d.fromBody;
     dragRef.current = null;
     if (Math.abs(dy) < 8) return;
+    if (fromBody) {
+      const body = bodyRef.current;
+      if (body && body.scrollTop > 0) return;
+      if (dy > 30) {
+        if (sheetExpanded) setSheetExpanded(false);
+        else setOpenTool(null);
+      }
+      return;
+    }
     if (dy < -20) { setSheetExpanded(true); return; }
     if (dy > 20) {
       if (sheetExpanded) setSheetExpanded(false);
@@ -234,11 +253,29 @@ export function MobileEditor(props: MobileEditorProps) {
             >
               <div className={styles.sheetHandle} />
             </div>
-            <div className={styles.sheetHeader}>
+            <div
+              className={styles.sheetHeader}
+              onPointerDown={onHandlePointerDown}
+              onPointerMove={onHandlePointerMove}
+              onPointerUp={onHandlePointerUp}
+              onPointerCancel={() => { dragRef.current = null; }}
+            >
               <h2 className={styles.sheetTitle}>{sheetTitle}</h2>
-              <button type="button" className={styles.sheetDone} onClick={() => setOpenTool(null)}>Done</button>
+              <button type="button" className={styles.sheetDone} onClick={(e) => { e.stopPropagation(); setOpenTool(null); }}>Done</button>
             </div>
-            <div className={styles.sheetBody}>
+            <div
+              ref={bodyRef}
+              className={styles.sheetBody}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                const body = bodyRef.current;
+                if (!body || body.scrollTop > 0) return;
+                dragRef.current = { startY: e.clientY, startExpanded: sheetExpanded, dy: 0, dragging: true, fromBody: true };
+              }}
+              onPointerMove={onHandlePointerMove}
+              onPointerUp={onHandlePointerUp}
+              onPointerCancel={() => { dragRef.current = null; }}
+            >
               {sheetContent}
             </div>
           </div>
