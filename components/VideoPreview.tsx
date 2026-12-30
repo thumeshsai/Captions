@@ -38,7 +38,7 @@ export type VideoPreviewProps = {
   subtitles?: SubtitleCue[];
   subtitleStyle?: SubtitleStyle;
   ref?: Ref<HTMLVideoElement>;
-  selection?: MediaSelection;
+  selection?: MediaSelection | null;
   onRemove?: () => void;
   cues?: Cue[];
   captionSettings?: CaptionSettings;
@@ -47,6 +47,8 @@ export type VideoPreviewProps = {
   onPlayStateChange?: (playing: boolean) => void;
   onTimeUpdate?: (timeSec: number) => void;
   onCaptionBoxChange?: (box: CaptionBox) => void;
+  showControls?: boolean;
+  onCaptionDoubleTap?: () => void;
 };
 
 type VideoFrameElement = HTMLVideoElement & {
@@ -88,6 +90,8 @@ export function VideoPreview({
   onPlayStateChange,
   onTimeUpdate,
   onCaptionBoxChange,
+  showControls = true,
+  onCaptionDoubleTap,
 }: VideoPreviewProps) {
   const internalVideoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -120,6 +124,7 @@ export function VideoPreview({
     startBox: CaptionBox;
     startBounds: CaptionBounds | null;
   }>(null);
+  const captionTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
     const el = resolvedRef.current;
@@ -367,10 +372,22 @@ export function VideoPreview({
   };
 
   const handleBoxPointerUp = (e: React.PointerEvent<HTMLElement>) => {
-    if (dragRef.current) {
+    const drag = dragRef.current;
+    if (drag) {
+      const moved = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
       dragRef.current = null;
       setDragGuideX(null);
       try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+      if (moved < 8 && onCaptionDoubleTap) {
+        const now = Date.now();
+        const last = captionTapRef.current;
+        if (last && (now - last.time) < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 20) {
+          captionTapRef.current = null;
+          onCaptionDoubleTap();
+        } else {
+          captionTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+        }
+      }
     }
   };
 
@@ -489,56 +506,58 @@ export function VideoPreview({
         </div>
       </div>
 
-      <div className={styles.controlsBar}>
-        <button
-          type="button"
-          className={styles.iconBtn}
-          onClick={togglePlay}
-          aria-label={isPlaying ? "Pause" : "Play"}
-        >
-          {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-        </button>
-        <button
-          type="button"
-          className={styles.iconBtn}
-          onClick={toggleMute}
-          aria-label={muted ? "Unmute" : "Mute"}
-        >
-          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-        </button>
-        <input
-          type="range"
-          className={styles.scrubber}
-          min={0}
-          max={duration || 0}
-          step="any"
-          value={Math.min(timeSec, duration || 0)}
-          onChange={(e) => seek(Number(e.target.value))}
-          style={{ "--progress": `${progress}%` } as CSSProperties}
-          aria-label="Seek video"
-          disabled={!duration}
-        />
-        <span className={styles.time}>
-          {formatTime(timeSec)} / {formatTime(duration)}
-        </span>
-        <button
-          type="button"
-          className={styles.speedBtn}
-          onClick={cycleSpeed}
-          aria-label="Playback speed"
-        >
-          {rate}x
-        </button>
-        <button
-          type="button"
-          className={styles.iconBtn}
-          onClick={() => void toggleFullscreen()}
-          aria-label="Toggle full screen"
-          title={isFullscreen ? "Exit full screen" : "Full screen"}
-        >
-          {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-        </button>
-      </div>
+      {showControls ? (
+        <div className={styles.controlsBar}>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={togglePlay}
+            aria-label={isPlaying ? "Pause" : "Play"}
+          >
+            {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+          </button>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={toggleMute}
+            aria-label={muted ? "Unmute" : "Mute"}
+          >
+            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
+          <input
+            type="range"
+            className={styles.scrubber}
+            min={0}
+            max={duration || 0}
+            step="any"
+            value={Math.min(timeSec, duration || 0)}
+            onChange={(e) => seek(Number(e.target.value))}
+            style={{ "--progress": `${progress}%` } as CSSProperties}
+            aria-label="Seek video"
+            disabled={!duration}
+          />
+          <span className={styles.time}>
+            {formatTime(timeSec)} / {formatTime(duration)}
+          </span>
+          <button
+            type="button"
+            className={styles.speedBtn}
+            onClick={cycleSpeed}
+            aria-label="Playback speed"
+          >
+            {rate}x
+          </button>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={() => void toggleFullscreen()}
+            aria-label="Toggle full screen"
+            title={isFullscreen ? "Exit full screen" : "Full screen"}
+          >
+            {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

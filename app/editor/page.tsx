@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { EditorShell } from "@/components/EditorShell";
+import { MobileEditor } from "@/components/MobileEditor";
 import { TemplateCard } from "@/components/TemplateCard";
 import { Timeline } from "@/components/Timeline";
 import { VideoPreview } from "@/components/VideoPreview";
@@ -238,6 +239,15 @@ function StudioApp() {
   const [project, setProject] = useState<ProjectHandoff | null>(initialHandoff);
   // Keep the editor hidden until both the project draft and its media have been checked.
   const [isRestoring, setIsRestoring] = useState(true);
+  const [isMobile, setIsMobile] = useState(false);
+  const [captionEditSignal, setCaptionEditSignal] = useState(0);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
   const projectType: ProjectType = project?.projectType ?? "upload";
   const isSampleProject = projectType === "sample";
   const [selection, setSelection] = useState<MediaSelection | null>(null);
@@ -1884,7 +1894,7 @@ function StudioApp() {
     </div>
   );
 
-  const rightPanel = (
+  const templatesPanel = (
     <>
       <div className={styles.panelSection}>
         <div className={styles.sectionHead}>
@@ -1926,7 +1936,11 @@ function StudioApp() {
           );
         })}
       </div>
+    </>
+  );
 
+  const adjustPanel = (
+    <>
       <div className={styles.panelSection}>
         <p className={styles.sectionTitle}><SlidersHorizontal size={13} aria-hidden="true" /> Fine tune</p>
         <div className={styles.field}>
@@ -2057,7 +2071,11 @@ function StudioApp() {
         ) : null}
         <p className={styles.styleNote}>Styles apply instantly to preview and export.</p>
       </div>
+    </>
+  );
 
+  const fontsPanel = (
+    <>
       <div className={styles.panelSection}>
         <div className={styles.sectionHead}>
           <div>
@@ -2078,7 +2096,14 @@ function StudioApp() {
           ))}
         </div>
       </div>
+    </>
+  );
 
+  const rightPanel = (
+    <>
+      {templatesPanel}
+      {adjustPanel}
+      {fontsPanel}
     </>
   );
 
@@ -2119,6 +2144,101 @@ function StudioApp() {
   );
 
   if (isRestoring) return <StudioLoadingShell />;
+
+  const mobileStyleOptions = [
+    { value: "transcribe", label: "Native script", example: "వీడియో చాలా బాగుంది" },
+    { value: "codemix", label: "Mixed", example: "Video చాలా బాగుంది" },
+    { value: "translit", label: "Roman script", example: "Video chala bagundi" },
+    { value: "translate", label: "English", example: "The video is very good" },
+  ];
+
+  const mobilePreview = (
+    <div style={{ width: "100%", height: "100%", minHeight: 0, display: "flex" }} data-mobile-stage>
+      <VideoPreview
+        selection={selection}
+        onRemove={handleRemove}
+        cues={cues}
+        captionSettings={captionSettings}
+        mediaRef={mediaRef}
+        onPlayStateChange={setIsPlaying}
+        onTimeUpdate={setPlayheadSec}
+        onCaptionBoxChange={(box) => setCaptionSettings((current) => ({ ...current, box: clampCaptionBox(box) }))}
+        showControls={false}
+        onCaptionDoubleTap={() => { if (activeCueId) handleSelectCue(activeCueId); setCaptionEditSignal((n) => n + 1); }}
+      />
+    </div>
+  );
+
+  const editorDuration = selection?.durationSec ?? (cues[cues.length - 1]?.end ?? 0);
+
+  if (isMobile) {
+    return (
+      <>
+        <div style={isExportingVideo ? { filter: "blur(6px)", pointerEvents: "none", userSelect: "none" } : undefined}>
+          <MobileEditor
+            onBack={() => { window.dispatchEvent(new Event("pagehide")); clearActiveProject(); window.location.assign("/dashboard"); }}
+            canExport={canExportVideo}
+            isExporting={isExportingVideo}
+            exportProgress={exportProgress}
+            onExport={() => void handleDownloadVideo()}
+            styleValue={mode}
+            styleOptions={mobileStyleOptions}
+            onStyleChange={(value) => handleModeChange(value as TranscribeMode)}
+            styleDisabled={busy}
+            preview={mobilePreview}
+            mediaRef={mediaRef}
+            isPlaying={isPlaying}
+            canPlay={Boolean(selection)}
+            playheadSec={playheadSec}
+            durationSec={editorDuration}
+            onTogglePlay={handlePlayPause}
+            onSeek={handleSeek}
+            canUndo={history.past.length > 0}
+            canRedo={history.future.length > 0}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            cues={cues}
+            activeCueId={activeCueId}
+            onSelectCue={handleSelectCue}
+            onEditCue={(id) => { handleSelectCue(id); }}
+            captionEditSignal={captionEditSignal}
+            onGenerate={() => void handleGenerate(activeStyleCached)}
+            canGenerate={Boolean(selection) && !busy && (creditsRemaining !== 0 || activeStyleCached || isSampleProject)}
+            generating={busy}
+            generateLabel={busy ? "Working" : activeStyleCached ? "Regenerate" : "Generate"}
+            error={error}
+            progressLabel={busy ? progressLabel : null}
+            showProgress={busy}
+            progressPercent={progress ? Math.max(4, (progress.completedChunks / Math.max(1, progress.totalChunks)) * 100) : (busy ? 18 : 0)}
+            captionsPanel={leftPanel}
+            templatesPanel={templatesPanel}
+            adjustPanel={adjustPanel}
+            fontsPanel={fontsPanel}
+          />
+        </div>
+        {isExportingVideo ? (
+          <div className={styles.exportModalOverlay} role="dialog" aria-modal="true" aria-label="Exporting video">
+            <div className={styles.exportModal}>
+              <p className={styles.exportModalEyebrow}>Export</p>
+              <h2 className={styles.exportModalTitle}>Rendering your video</h2>
+              <p className={styles.exportModalStatus} aria-live="polite">
+                {exportProgress > 0 ? `Exporting... ${exportProgress}%` : "Preparing... 0%"}
+              </p>
+              <div className={styles.halftoneOrb} aria-hidden="true">
+                <div className={styles.halftoneOrbInner} />
+              </div>
+              <p className={styles.exportModalHint}>Keep this tab open. Your download will start automatically when it finishes.</p>
+              <div className={styles.exportModalActions}>
+                <button type="button" className={styles.secondaryButton} onClick={handleCancelExport}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>
