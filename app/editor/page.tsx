@@ -1877,19 +1877,17 @@ function StudioApp() {
     </div>
   ) : (
     <div className={styles.stageInner}>
-      <div className={styles.phoneWrap}>
-        <div className={styles.phone}>
-          <VideoPreview
-            selection={selection}
-            onRemove={handleRemove}
-            cues={cues}
-            captionSettings={captionSettings}
-            mediaRef={mediaRef}
-            onPlayStateChange={setIsPlaying}
-            onTimeUpdate={setPlayheadSec}
-            onCaptionBoxChange={(box) => setCaptionSettings((current) => ({ ...current, box: clampCaptionBox(box) }))}
-          />
-        </div>
+      <div style={{ width: "100%", height: "100%", minHeight: 0, display: "flex" }} data-mobile-stage>
+        <VideoPreview
+          selection={selection}
+          onRemove={handleRemove}
+          cues={cues}
+          captionSettings={captionSettings}
+          mediaRef={mediaRef}
+          onPlayStateChange={setIsPlaying}
+          onTimeUpdate={setPlayheadSec}
+          onCaptionBoxChange={(box) => setCaptionSettings((current) => ({ ...current, box: clampCaptionBox(box) }))}
+        />
       </div>
     </div>
   );
