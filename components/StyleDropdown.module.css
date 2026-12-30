@@ -1,0 +1,106 @@
+﻿.root {
+  position: relative;
+  min-width: 0;
+}
+
+.trigger {
+  height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raised, #222630);
+  color: var(--text, #f5f6f8);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.trigger:focus-visible,
+.option:focus-visible {
+  outline: 2px solid var(--accent, #ffd166);
+  outline-offset: 2px;
+}
+.triggerLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chevron {
+  flex-shrink: 0;
+  color: var(--muted, #949aa6);
+  transition: transform 120ms ease;
+}
+.chevronOpen { transform: rotate(180deg); }
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
+  padding: 8px;
+  border-radius: 20px;
+  background: #171a21;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+  z-index: 40;
+}
+.option {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text, #f5f6f8);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.option:hover { background: rgba(255,255,255,0.05); }
+.optionActive { background: rgba(255,255,255,0.04); }
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.optionLabel {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.optionExample {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted, #949aa6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--accent, #ffd166);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron { transition: none; }
+}

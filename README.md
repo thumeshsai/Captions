@@ -1,108 +1,88 @@
-# CaptionStudios
+﻿# CaptionStudio
 
-Generate editable, correctly timed subtitles from short video or audio clips. Built for Telugu and other Indian languages, with SRT/VTT/ASS export.
+CaptionStudio is a web app for generating editable, timed captions/subtitles from short video or audio clips, then styling and exporting them.
 
-The raw media never leaves your browser. CaptionStudios extracts audio locally, splits it into short silence-aware chunks, and sends only small 16 kHz mono WAV chunks to the Sarvam AI speech-to-text API.
+## What it does
 
-## Quick start
+- Upload a short video/audio clip (up to 3 minutes / 200 MB)
+- Generate captions with Sarvam speech-to-text (`saaras:v4`)
+- Edit caption text and timing in the editor
+- Style captions (templates, fonts, position, animation, active-word color)
+- Export subtitles (`.srt`, `.vtt`, `.ass`) and video exports
+
+## Caption modes
+
+| UI label | Mode | Output |
+| --- | --- | --- |
+| Native script | `transcribe` | Native script |
+| Mixed | `codemix` | Indic + English (Latin) mix |
+| Roman script | `translit` | Romanized speech |
+| English | `translate` | English translation |
+
+Language can be auto-detected (`language_code=unknown`).
+
+## How it works
+
+1. Media is decoded locally in the browser (Web Audio API) and resampled to 16 kHz mono.
+2. Audio is split into silence-aware chunks (max 28s).
+3. Chunks are encoded as WAV (PCM s16le) and sent to the app API.
+4. `POST /api/transcribe` forwards chunks to Sarvam (`https://api.sarvam.ai/speech-to-text`).
+5. Transcript items are merged into timed cues for editing/export.
+
+Raw media stays in the browser; only audio chunks needed for transcription are sent to the API.
+
+## Auth & credits
+
+- Sign-in is handled with Clerk.
+- Each signed-in user gets **3 free caption generations**.
+- A credit is used when a new caption generation starts (including regenerate / new language-style generation that requires processing).
+- Editing, styling, previewing, and exporting existing captions do not use credits.
+
+## Local setup
 
 ```bash
 npm install
 cp .env.example .env.local
-# Add your Sarvam API key to .env.local
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+Open `http://localhost:3000`.
 
-`SARVAM_API_KEY` is server-side only. It is read by `app/api/transcribe/route.ts` and never shipped to the browser.
+## Environment variables
+
+Required for core app:
+
+- `SARVAM_API_KEY` (server-side only)
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+- `CLERK_SECRET_KEY`
+
+Optional (persistent credits store; recommended for production/serverless):
+
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
+
+If Upstash is not configured, credits/reservations fall back to in-memory behavior (not durable/shared across serverless instances).
 
 ## Scripts
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the dev server |
+| `npm run dev` | Start dev server |
 | `npm run build` | Production build |
-| `npm start` | Serve the production build |
-| `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
+| `npm start` | Run production build |
+| `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
-| `npm test` | Run Vitest once |
-| `npm run test:watch` | Watch mode |
+| `npm test` | Run tests (Vitest) |
+| `npm run test:watch` | Tests in watch mode |
 
-## Layout
+## Project notes
 
-CaptionStudios uses a three-pane editor shell (`components/EditorShell.tsx`):
+- Built with Next.js (App Router), React, TypeScript, and Clerk.
+- Main app areas: landing, dashboard, editor, auth pages, and legal/content pages.
+- Sample media/caption assets live under `public/samples/`.
 
-- **Top bar**: brand, autosave status, New clip, Download .SRT/.VTT, primary Export (video).
-- **Left panel**: caption list (timestamp + editable text), output-script badge, language/output style/key terms, generate/progress/retry, privacy note.
-- **Center stage**: 9:16 phone-style preview (`container-type: inline-size`) with video/audio, caption overlay, and floating playback controls.
-- **Right panel**: caption template cards (live previews), font/size/position/animation/active-word color controls, export actions.
-- **Bottom timeline**: toolbar (Add text/Split/Merge/Delete/Undo/Redo/zoom/shortcuts), time ruler, cue blocks, waveform strip, playhead.
+## Limits
 
-Responsive behavior: under 900px the editor stacks as top bar, stage, templates, captions list, then timeline.
-
-## Design tokens and fonts
-
-- **Theme**: warm near-black dark UI (`#0c0b0a` background, `#16130f` panels, `#26211a` borders) with a single warm amber accent (`#f4a623`) for primary actions, active cues, waveform, selected templates, and badges.
-- **UI type**: Inter (UI/headings) + JetBrains Mono (timecodes/technical labels).
-- **Caption fonts**: Latin display/UI fonts (Inter, Plus Jakarta Sans, Montserrat, Poppins, Bebas Neue, JetBrains Mono) paired with Telugu-capable fonts so Indic scripts render correctly: Noto Sans Telugu/Devanagari/Tamil/Kannada/Malayalam, plus Anek Telugu, Ramabhadra, Mandali, Hind Guntur.
-- **Caption rendering**: container-query (`cqw`) sizing relative to the preview box, `letter-spacing: 0`, and Indic-safe line height for Telugu/Indic conjuncts.
-
-## How it works
-
-1. **Local decode** — `lib/audio/decode.ts` decodes the file with Web Audio API and resamples to 16 kHz mono.
-2. **Silence-aware chunking** — `lib/audio/chunking.ts` prefers quiet cut points and keeps chunks at most 28 seconds.
-3. **WAV encoding** — `lib/audio/wav.ts` writes RIFF PCM s16le chunks, each under 1 MB.
-4. **Orchestration** — `lib/transcribe/orchestrate.ts` runs up to 3 chunks concurrently, retries 429/5xx twice with exponential backoff, and merges progressive results in time order.
-5. **Sarvam API** — `POST /api/transcribe` forwards one chunk to `https://api.sarvam.ai/speech-to-text` with `model=saaras:v3`.
-6. **Cue building** — `lib/subtitles/cues.ts` builds timed cues from transcript items and enforces no-overlap timing constraints.
-7. **Editing and export** — timeline/editor supports split, merge, delete, nudge, reorder, undo/redo, and SRT/VTT/ASS/video export.
-
-### Output styles
-
-| UI label | Mode | Description |
-| --- | --- | --- |
-| Native script | `transcribe` | Native script output |
-| Mixed | `codemix` | Indic words with English words in Latin script |
-| Roman script | `translit` | Romanized speech |
-| English | `translate` | English translation |
-
-Language `Auto-detect` sends `language_code=unknown`.
-
-## Limits and privacy
-
-- Max media duration: **180 seconds**
+- Max media duration: **180 seconds (3 minutes)**
 - Max file size: **200 MB**
 - Max chunk duration: **28 seconds**
-- Chunk format: **16 kHz mono PCM16 WAV, < 1 MB**
-- Settings, captions, and transcript session state are stored in browser `localStorage` under `captionstudios.session.v1` (media file is stored locally in IndexedDB for restore).
-- Only short audio chunks are sent to Sarvam for transcription.
-
-## Project layout
-
-```
-app/
-  page.tsx                 Editor state + handlers + shell wiring
-  layout.tsx               Fonts and metadata
-  globals.css              Design tokens
-  api/transcribe/route.ts  Sarvam proxy (server-only key)
-components/
-  EditorShell.*            Three-pane editor layout
-  Dropzone.*               Local file picker/validation
-  VideoPreview.*           Media preview + floating controls
-  CaptionOverlay.*         Caption rendering/preview
-  TemplateCard.*           Template preview cards
-  Timeline.*               Timeline track/ruler/waveform/editor
-lib/
-  audio/                   Decode, chunk, WAV encode, prepare
-  sarvam/                  Sarvam client, validation, types
-  transcribe/              Orchestration, cache, merge
-  subtitles/               Cue building/export helpers
-  timeline/                Timeline edit helpers/types/waveform
-```
-
-## Notes
-
-- Caption overlay styles are rendered live in the preview and applied during video export.
-- SRT/VTT carry text/timing; ASS/video export carry richer styling.
-- Waveform peaks are downsampled from decoded audio for rendering (no second decode).
