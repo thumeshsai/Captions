@@ -1,5 +1,6 @@
 ﻿import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { Analytics } from "@vercel/analytics/next";
 import {
   Bitter,
   Bricolage_Grotesque,
@@ -154,7 +155,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           ntr.variable,
         ].join(" ")}
       >
-        <body suppressHydrationWarning>{children}</body>
+        <body suppressHydrationWarning>
+          {children}
+          <Analytics />
+        </body>
       </html>
     </ClerkProvider>
   );

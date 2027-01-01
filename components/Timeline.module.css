@@ -7,6 +7,7 @@
   gap: 0;
   min-height: 0;
   background: var(--panel-bg);
+  container-type: inline-size;
 }
 
 .toolbar {
@@ -18,10 +19,11 @@
   padding: 8px 14px;
   border-bottom: 1px solid var(--panel-border);
   background: #161616;
+  overflow-x: auto;
 }
 .toolbarLeft,
 .toolbarRight { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.toolbarLeft { flex: 1 1 auto; flex-wrap: wrap; }
+.toolbarLeft { flex: 0 0 auto; }
 .toolbarRight { flex: 0 0 auto; margin-left: auto; }
 
 .playBtn {
@@ -64,13 +66,15 @@
 }
 
 .scrollArea {
-  overflow-x: auto; overflow-y: hidden; min-height: 0; background: #141414; position: relative;
+  overflow: auto; max-height: clamp(120px, 24dvh, 280px); min-height: 0; background: #141414; position: relative;
 }
 .canvas { position: relative; min-width: 100%; }
 
 /* Ruler */
 .ruler {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 10;
   height: 28px;
   background: #1a1a1a;
   border-bottom: 1px solid rgba(255,255,255,0.08);
@@ -204,9 +208,9 @@
   will-change: transform;
 }
 .playheadHead {
-  position: absolute;
+  position: sticky;
   top: 2px;
-  left: -7px;
+  margin-left: -7px;
   width: 14px;
   height: 14px;
   border-radius: 4px;
@@ -222,19 +226,17 @@
   background: #ffffff;
 }
 
-@media (max-width: 900px) {
+/* Sized by the timeline's own width, so the toolbar stays on one row */
+@container (max-width: 1100px) {
   .btnLabel { display: none; }
   .toolBtn { padding: 0 9px; }
   .timeReadout { min-width: 96px; font-size: 11px; }
   .zoomSlider { width: 72px; }
 }
-
-
-@media (max-width: 768px) {
-  .timelineRoot { min-width: 0; }
-  .toolbar { flex-wrap: wrap; gap: 8px; }
-  .tracks { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@container (max-width: 640px) {
+  .zoomSlider { display: none; }
 }
+
 .effectsTrack {
   position: relative;
   height: 34px;
@@ -295,3 +297,23 @@
 }
 .effectHandleLeft { left: 0; }
 .effectHandleRight { right: 0; }
+
+@media (max-height: 750px) {
+  .toolbar { min-height: 44px; padding: 4px 8px; }
+}
+
+/* Shorter lanes: keep the text inside the block and the waveform on screen */
+.track { min-height: 0; }
+.cueBlockInner { padding: 2px 8px; gap: 2px; }
+
+/* Touch: iPad and tablets */
+.trimHandle { touch-action: none; }
+@media (pointer: coarse) {
+  .toolBtn, .iconBtn { min-height: 40px; }
+  .iconBtn { width: 40px; }
+  .playBtn { width: 40px; height: 40px; }
+  .trimHandle { width: 10px; }
+  .trimHandleLeft { left: -5px; }
+  .trimHandleRight { right: -5px; }
+  .trimHandle::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: -9px; right: -9px; }
+}
