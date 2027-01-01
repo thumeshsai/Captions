@@ -33,8 +33,12 @@ export function DashboardHome() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isProbing, setIsProbing] = useState(false);
+  const [showUploading, setShowUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
+  const uploadTimerRef = useRef<number | null>(null);
+  const cancelledRef = useRef(false);
+  const activeFileRef = useRef<File | null>(null);
   // Load the first visible dashboard preview immediately (no hover-only delay).
   const [heroSrc] = useState<string>(HERO_VIDEO);
   const [videoReady, setVideoReady] = useState(false);
@@ -64,6 +68,13 @@ export function DashboardHome() {
     // Video is already loaded for the first visible preview.
   };
 
+  const clearUploadTimer = () => {
+    if (uploadTimerRef.current !== null) {
+      window.clearTimeout(uploadTimerRef.current);
+      uploadTimerRef.current = null;
+    }
+  };
+
   const openPicker = () => {
     if (isProbing) return;
     if (!requireAuth()) return;
@@ -71,17 +82,34 @@ export function DashboardHome() {
     inputRef.current?.click();
   };
 
+  const cancelUpload = () => {
+    cancelledRef.current = true;
+    clearUploadTimer();
+    setShowUploading(false);
+    setIsProbing(false);
+  };
+
   const handleFile = async (file: File) => {
+    if (isProbing) return;
     if (!isSignedIn) { setShowAuthPrompt(true); return; }
     const basicError = validateMediaFile(file);
     if (basicError) { setUploadError(basicError); return; }
     const kind = getMediaKind(file);
     if (!kind) { setUploadError("That file type isn't supported. Try MP4, MOV, WebM, MP3, WAV or M4A."); return; }
 
+    cancelledRef.current = false;
+    activeFileRef.current = file;
     setUploadError(null);
     setIsProbing(true);
+    setShowUploading(false);
+    clearUploadTimer();
+    uploadTimerRef.current = window.setTimeout(() => {
+      if (!cancelledRef.current) setShowUploading(true);
+    }, 300);
+
     try {
       const duration = await readMediaDuration(file, kind);
+      if (cancelledRef.current) return;
       if (duration > MAX_DURATION_SECONDS) {
         setUploadError(`That clip is ${formatDuration(duration)} long. Trim it to 3 minutes or less, then try again.`);
         return;
@@ -100,6 +128,7 @@ export function DashboardHome() {
       };
 
       await saveMediaSelection({ name: file.name, type: file.type, blob: file, durationSec: duration, kind }, project.projectId);
+      if (cancelledRef.current) return;
       let thumbnailDataUrl: string | undefined;
       if (kind === "video") {
         const url = URL.createObjectURL(file);
@@ -111,14 +140,18 @@ export function DashboardHome() {
           URL.revokeObjectURL(url);
         }
       }
+      if (cancelledRef.current) return;
       const projectWithThumb = thumbnailDataUrl ? { ...project, thumbnailDataUrl } : project;
       writeActiveProject(projectWithThumb);
       touchProject(projectWithThumb);
       if (thumbnailDataUrl) upsertProject({ ...projectWithThumb, projectType: "upload", status: "draft" as const, lastEditedAt: now, lastOpenedAt: now });
       router.push("/editor");
     } catch (cause) {
+      if (cancelledRef.current) return;
       setUploadError(cause instanceof Error ? cause.message : "We couldn't read that file. Try another clip.");
     } finally {
+      clearUploadTimer();
+      setShowUploading(false);
       setIsProbing(false);
     }
   };
@@ -199,7 +232,7 @@ export function DashboardHome() {
             style={{ opacity: videoReady ? 1 : 0, transition: "opacity 220ms ease" }}
           />
           <div className={styles.uploadCardOverlay} aria-hidden="true" />
-          <div className={styles.uploadCardBottom}>
+                    <div className={styles.uploadCardBottom}>
             <button
               type="button"
               className={styles.dropFilesBtn}
@@ -207,15 +240,52 @@ export function DashboardHome() {
               disabled={isProbing}
             >
               <Upload size={16} aria-hidden="true" />
-              {isProbing ? "Checking..." : "Drop Files"}
+              {isProbing ? "Preparing..." : "Drop Files"}
             </button>
           </div>
         </div>
 
+        <div className={styles.uploadStatusArea} aria-live="polite">
+          {showUploading ? (
+            <div className={styles.uploadStatus} role="status">
+              <div className={styles.uploadStatusRow}>
+                <span className={styles.uploadStatusText}>Uploading your video...</span>
+                <button
+                  type="button"
+                  className={styles.uploadCancelBtn}
+                  onClick={(e) => { e.stopPropagation(); cancelUpload(); }}
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className={styles.uploadProgressTrack} aria-hidden="true">
+                <div className={styles.uploadProgressIndeterminate} />
+              </div>
+            </div>
+          ) : null}
+
+          {uploadError ? (
+            <div className={styles.uploadErrorRow} role="alert">
+              <p className={styles.uploadError}>{uploadError}</p>
+              <button
+                type="button"
+                className={styles.uploadRetryBtn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const last = activeFileRef.current;
+                  if (last) { void handleFile(last); }
+                  else { openPicker(); }
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          ) : null}
+        </div>
+
         <p className={styles.heroMeta}>
-          Up to 3 minutes A· {formatBytes(MAX_FILE_SIZE_BYTES)} A· audio is extracted on your device
+          Up to 3 minutes · {formatBytes(MAX_FILE_SIZE_BYTES)} · audio is extracted on your device
         </p>
-        {uploadError ? <p className={styles.uploadError} role="alert">{uploadError}</p> : null}
       </div>
       <AuthPromptModal
         open={showAuthPrompt}

@@ -96,3 +96,9 @@
 @media (prefers-reduced-motion: reduce) {
   .viewport { scroll-behavior: auto; }
 }
+
+@media (max-height: 700px) {
+  .viewport, .track { height: 56px; }
+  .block { top: 6px; height: 44px; }
+  .zoomControls { bottom: 6px; }
+}

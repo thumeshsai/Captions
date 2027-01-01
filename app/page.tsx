@@ -1,4 +1,6 @@
 ﻿import type { Metadata } from "next";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import { LandingPage } from "@/components/landing/LandingPage";
 
 export const metadata: Metadata = {
@@ -8,6 +10,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-export default function RootPage() {
+export default async function RootPage() {
+  const { userId } = await auth();
+  if (userId) redirect("/dashboard");
+
   return <LandingPage />;
 }

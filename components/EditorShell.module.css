@@ -1,136 +1,38 @@
+/* Desktop: captions | video | styles */
 .shell {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr) 340px;
-  grid-template-rows: 56px minmax(0, 1fr) auto;
-  grid-template-areas:
-    "top top top"
-    "left stage right"
-    "tl tl tl";
+  grid-template-columns: clamp(260px, 20vw, 340px) minmax(0, 1fr) clamp(280px, 22vw, 360px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "top top top" "left stage right" "tl tl tl";
   height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
 }
+.topBar { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 8px 14px; min-width: 0; border-bottom: 1px solid var(--border); background: #121110; }
+.leftPanel, .rightPanel { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--panel); }
+.leftPanel { grid-area: left; overflow: hidden; border-right: 1px solid var(--border); }
+.rightPanel { grid-area: right; overflow-x: hidden; overflow-y: auto; border-left: 1px solid var(--border); }
+.stage { grid-area: stage; min-width: 0; min-height: 0; overflow: hidden; display: flex; align-items: stretch; justify-content: center; padding: 4px; background-color: var(--bg); }
+.stage > * { flex: 1; min-width: 0; min-height: 0; }
+.bottomPanel { grid-area: tl; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; border-top: 1px solid var(--border); background: #121110; }
+.tabs { display: none; grid-area: tabs; border-top: 1px solid var(--border); background: #121110; }
+.tabs button { flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.tabs button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
 
-.topBar {
-  grid-area: top;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--border);
-  background: #121110;
-  min-width: 0;
+/* Small laptop and iPad landscape: video | one tabbed panel */
+@media (max-width: 1279px) {
+  .shell { grid-template-columns: minmax(0, 1fr) clamp(280px, 34vw, 360px); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "stage tabs" "stage panel" "tl tl"; }
+  .tabs { display: flex; border-top: 0; border-left: 1px solid var(--border); }
+  .leftPanel, .rightPanel { grid-area: panel; border: 0; border-left: 1px solid var(--border); }
+  .shell[data-tab="captions"] .rightPanel, .shell[data-tab="styles"] .leftPanel { display: none; }
 }
 
-.leftPanel {
-  grid-area: left;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-right: 1px solid var(--border);
-  background: var(--panel);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* iPad portrait: large video, tabbed panel below */
+@media (min-width: 600px) and (max-width: 1279px) and (orientation: portrait) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 7fr) auto minmax(240px, 3fr) auto; grid-template-areas: "top" "stage" "tabs" "panel" "tl"; }
+  .tabs, .leftPanel, .rightPanel { border-left: 0; }
 }
 
-.stage {
-  grid-area: stage;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background-color: var(--bg);
-  background-image: radial-gradient(circle, #FFFFFF47 1px, transparent 1px);
-  background-size: 20px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-}
-
-.rightPanel {
-  grid-area: right;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  border-left: 1px solid var(--border);
-  background: var(--panel);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.bottomPanel {
-  grid-area: tl;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-top: 1px solid var(--border);
-  background: #121110;
-  display: flex;
-  flex-direction: column;
-}
-
-@media (max-width: 1200px) {
-  .shell {
-    grid-template-columns: 280px minmax(0, 1fr) 300px;
-  }
-}
-
-@media (max-width: 1024px) {
-  .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(320px, auto) auto auto minmax(260px, auto);
-    grid-template-areas:
-      "top"
-      "stage"
-      "right"
-      "left"
-      "tl";
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
-
-  .topBar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    flex-wrap: wrap;
-    height: auto;
-    padding: 10px 14px;
-    gap: 10px;
-  }
-
-  .leftPanel,
-  .rightPanel,
-  .bottomPanel {
-    overflow: visible;
-    border: 0;
-    border-top: 1px solid var(--border);
-    min-height: auto;
-  }
-
-  .leftPanel { padding: 14px; }
-  .rightPanel { padding: 14px; }
-
-  .stage {
-    min-height: 48dvh;
-    padding: 12px;
-  }
-}
-
-@media (max-width: 640px) {
-  .topBar { padding: 10px 12px; }
-  .stage { min-height: 42dvh; padding: 10px; }
-  .leftPanel, .rightPanel { padding: 12px; }
-}
-
-@media (max-width: 420px) {
-  .stage { min-height: 38dvh; padding: 8px; }
-}
+/* Keep the timeline clear of the iPad home indicator */
+.bottomPanel { padding-bottom: env(safe-area-inset-bottom, 0px); }

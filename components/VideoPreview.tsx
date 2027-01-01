@@ -408,7 +408,7 @@ export function VideoPreview({
   const subtitleBoxStyle: CSSProperties = {
     backgroundColor: subtitleStyle?.backgroundColor ?? "#ffffff",
     color: subtitleStyle?.color ?? "#111111",
-    fontSize: subtitleStyle?.fontSize ?? "clamp(14px, 2.2vw, 24px)",
+    fontSize: subtitleStyle?.fontSize ?? "clamp(12px, 5cqw, 24px)",
     fontWeight: subtitleStyle?.fontWeight ?? 800,
     borderRadius: subtitleStyle?.borderRadius ?? 10,
     padding: subtitleStyle?.padding ?? "8px 14px",

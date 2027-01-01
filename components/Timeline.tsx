@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   BookA,
   Maximize2,
@@ -46,9 +46,22 @@ type TimelineProps = {
   onPlayPause: () => void;
 };
 
-const LANE_H = 72;
+// Smaller lanes on short screens; updates on resize and rotation.
+const SHORT_QUERY = "(max-height: 749px)";
+function subscribeShort(onChange: () => void) {
+  const mq = window.matchMedia(SHORT_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+function useLaneSizes() {
+  const compact = useSyncExternalStore(subscribeShort, () => window.matchMedia(SHORT_QUERY).matches, () => false);
+  return { laneH: compact ? 52 : 72, waveformH: compact ? 32 : 64 };
+}
 const RULER_H = 28;
-const WAVEFORM_H = 64;
+// Lowest zoom used on first load, so captions stay readable ("Fit" still shows everything).
+const MIN_INITIAL_ZOOM = 60;
+// Widest canvas backing store that browsers draw reliably.
+const MAX_CANVAS_PX = 16000;
 const MIN_DUR = 0.2;
 
 function formatClock(sec: number): string {
@@ -141,6 +154,7 @@ type BlockProps = {
   onEdit: (id: string, patch: Partial<Cue>) => void;
 };
 const CueBlock = memo(function CueBlock({ cue, pxPerSec, selected, snapEnabled, prevEnd, nextStart, duration, onSelect, onSeek, onEdit }: BlockProps) {
+  const { laneH } = useLaneSizes();
   const [drag, setDrag] = useState<{ start: number; end: number } | null>(null);
   const start = drag?.start ?? cue.start;
   const end = drag?.end ?? cue.end;
@@ -186,7 +200,7 @@ const CueBlock = memo(function CueBlock({ cue, pxPerSec, selected, snapEnabled, 
   return (
     <div
       className={`${styles.cueBlock} ${selected ? styles.cueBlockSelected : ""}`}
-      style={{ left, width, top: 8 + cue.lane * LANE_H, height: LANE_H - 16 }}
+      style={{ left, width, top: 8 + cue.lane * laneH, height: laneH - 16 }}
       title={`${cue.text}\n${start.toFixed(2)}s - ${end.toFixed(2)}s`}
       onPointerDown={(e) => { e.stopPropagation(); onSelect(cue.id); }}
       onDoubleClick={(e) => { e.stopPropagation(); onSeek(start); }}
@@ -218,9 +232,10 @@ type BlocksLayerProps = {
   onEdit: (id: string, patch: Partial<Cue>) => void;
 };
 const BlocksLayer = memo(function BlocksLayer({ lanes, laneCount, pxPerSec, width, selectedId, snapEnabled, duration, onSelect, onSeek, onEdit }: BlocksLayerProps) {
+  const { laneH } = useLaneSizes();
   const ordered = useMemo(() => lanes.slice().sort((a, b) => a.start - b.start || a.end - b.end), [lanes]);
   return (
-    <div className={styles.track} style={{ width, height: laneCount * LANE_H }} onPointerDown={(e) => { if ((e.target as HTMLElement).closest('[role="button"]')) return; /* allow ruler/seek via parent */ }}>
+    <div className={styles.track} style={{ width, height: laneCount * laneH }} onPointerDown={(e) => { if ((e.target as HTMLElement).closest('[role="button"]')) return; /* allow ruler/seek via parent */ }}>
       {ordered.map((cue, idx) => (
         <CueBlock
           key={cue.id}
@@ -249,6 +264,7 @@ type WaveformProps = {
   fallbackPeaks: number[];
 };
 const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime, fallbackPeaks }: WaveformProps) {
+  const { waveformH } = useLaneSizes();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [peaks, setPeaks] = useState<{ min: number; max: number }[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -330,8 +346,8 @@ const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime
     const canvas = canvasRef.current;
     if (!canvas) return;
     const w = Math.max(1, Math.floor(width));
-    const h = WAVEFORM_H;
-    const dpr = window.devicePixelRatio || 1;
+    const h = waveformH;
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_CANVAS_PX / w);
     const bw = Math.floor(w * dpr);
     const bh = Math.floor(h * dpr);
     if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; }
@@ -358,10 +374,10 @@ const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime
       ctx.fillRect(x, top, 1, Math.max(1, bot - top));
     }
     ctx.restore();
-  }, [peaks, width, currentTime, duration]);
+  }, [peaks, width, currentTime, duration, waveformH]);
 
   return (
-    <div className={styles.waveform} style={{ width, height: WAVEFORM_H }}>
+    <div className={styles.waveform} style={{ width, height: waveformH }}>
       <canvas ref={canvasRef} className={styles.waveformCanvas} />
       {loading && <div className={styles.waveformLoading}>Loading waveform…</div>}
     </div>
@@ -396,7 +412,8 @@ export function Timeline(props: TimelineProps) {
   const selected = props.cues.find((c) => c.id === props.activeCueId) ?? null;
   const playheadX = Math.max(0, Math.min(width, props.currentTime * pxPerSec));
   const { items: lanes, laneCount } = useMemo(() => assignLanes(props.cues), [props.cues]);
-  const contentH = RULER_H + laneCount * LANE_H + WAVEFORM_H;
+  const { laneH, waveformH } = useLaneSizes();
+  const contentH = RULER_H + laneCount * laneH + waveformH;
 
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
 
@@ -414,7 +431,7 @@ export function Timeline(props: TimelineProps) {
     if (didFitRef.current) return;
     if (!duration || !scrollRef.current) return;
     const vw = scrollRef.current.clientWidth || 800;
-    setZoom(Math.max(20, Math.min(220, vw / Math.max(duration, 1))));
+    setZoom(Math.max(MIN_INITIAL_ZOOM, Math.min(220, vw / Math.max(duration, 1))));
     didFitRef.current = true;
   }, [duration]);
 
