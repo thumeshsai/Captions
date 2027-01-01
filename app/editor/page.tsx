@@ -628,6 +628,9 @@ function StudioApp() {
               setSaveStatus("saved");
             }
 
+            // Show the editor immediately; load the heavy media blob in the background.
+            if (!cancelled) setIsRestoring(false);
+
             const stored = await loadMediaSelection(handoff.projectId);
             if (cancelled) return;
             if (stored && stored.blob instanceof Blob) {
@@ -759,6 +762,9 @@ function StudioApp() {
           setExportMeta({ exportStatus: "none", hasUnexportedChanges: false });
           setPhase("idle");
         }
+
+        // Show the editor immediately; load the heavy media blob in the background.
+        if (!cancelled && (draft || handoff?.projectId)) setIsRestoring(false);
 
         const stored = await loadMediaSelection(handoff?.projectId);
         if (cancelled) return;
