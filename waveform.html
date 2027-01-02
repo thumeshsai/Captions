@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Audio Waveform Preview</title>
+<style>
+  :root {
+    --text-primary: #1a1a1a;
+    --text-secondary: #6f6f6f;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    padding: 32px;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #f7f7f5;
+    color: var(--text-primary);
+  }
+  .wf {
+    max-width: 860px;
+    margin: 0 auto;
+    background: transparent;
+  }
+  .wf-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .wf-play {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid #d8d8d4;
+    background: transparent;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    flex: 0 0 36px;
+  }
+  .wf-play:hover {
+    background: #efefec;
+  }
+  .wf-play:focus-visible,
+  .wf-track:focus-visible {
+    outline: 2px solid #E39B2C;
+    outline-offset: 2px;
+  }
+  .wf-play svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .wf-play .ti-player-play {
+    margin-left: 1px;
+  }
+  .wf-time {
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+  }
+  .wf-time .wf-current {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+  .wf-track {
+    position: relative;
+    height: 128px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    background: transparent;
+  }
+  .wf-bar {
+    flex: 1 1 0;
+    min-width: 0;
+    border-radius: 2px;
+    background: #F2CD8A;
+  }
+  .wf-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--text-primary);
+    left: 0%;
+    transform: translateX(-1px);
+    pointer-events: none;
+    border-radius: 1px;
+  }
+  .wf-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 1px, 1px);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+  <div class="wf" id="waveform-widget">
+    <h2 class="wf-visually-hidden">Audio waveform preview</h2>
+    <div class="wf-top">
+      <button type="button" class="wf-play" id="wf-play" aria-label="Play">
+        <svg class="ti-player-play" id="wf-icon-play" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+          <path d="M7 4v16l13 -8z"></path>
+        </svg>
+        <svg class="ti-player-pause" id="wf-icon-pause" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+          <path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"></path>
+          <path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"></path>
+        </svg>
+      </button>
+      <div class="wf-time" aria-hidden="true">
+        <span class="wf-current" id="wf-current">0.00</span> / <span id="wf-duration">24.00</span>
+      </div>
+    </div>
+    <div class="wf-track" id="wf-track" role="slider" tabindex="0" aria-label="Audio position" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" aria-valuetext="0.00 of 24.00 seconds">
+      <div class="wf-playhead" id="wf-playhead"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var BAR_COUNT = 96;
+      var DURATION = 24;
+      var MIN_H = 8;
+      var MAX_H = 118;
+      var PLAYED_COLOR = '#E39B2C';
+      var AHEAD_COLOR = '#F2CD8A';
+
+      var track = document.getElementById('wf-track');
+      var playBtn = document.getElementById('wf-play');
+      var playIcon = document.getElementById('wf-icon-play');
+      var pauseIcon = document.getElementById('wf-icon-pause');
+      var currentEl = document.getElementById('wf-current');
+      var playhead = document.getElementById('wf-playhead');
+
+      function rng(seed) {
+        var s = seed >>> 0;
+        return function () {
+          s += 0x6D2B79F5;
+          var t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      var rand = rng(20270102);
+      var bars = [];
+      var heights = [];
+
+      for (var i = 0; i < BAR_COUNT; i++) {
+        var t = i / (BAR_COUNT - 1);
+        var waveA = Math.sin(t * Math.PI * 6.2);
+        var waveB = Math.sin(t * Math.PI * 14.5 + 0.8);
+        var energy = (waveA * 0.65 + waveB * 0.35);
+        var speechGate = energy > -0.18;
+        var amp;
+        if (speechGate) {
+          amp = 0.25 + rand() * 0.75;
+          amp *= 0.72 + ((energy + 1) / 2) * 0.38;
+          if (amp > 1) amp = 1;
+        } else {
+          amp = 0.03 + rand() * 0.07;
+        }
+        var h = Math.round(MIN_H + amp * (MAX_H - MIN_H));
+        heights.push(h);
+        var bar = document.createElement('div');
+        bar.className = 'wf-bar';
+        bar.style.height = h + 'px';
+        track.appendChild(bar);
+        bars.push(bar);
+      }
+
+      var currentTime = 0;
+      var playing = false;
+      var rafId = null;
+      var lastTimestamp = 0;
+      var lastPlayedIndex = -1;
+      var dragging = false;
+
+      function clamp(v, min, max) {
+        return v < min ? min : (v > max ? max : v);
+      }
+
+      function formatTime(seconds) {
+        var s = Math.max(0, seconds);
+        var whole = Math.floor(s);
+        var frac = Math.floor((s - whole) * 100);
+        var wholeStr = String(whole);
+        var fracStr = frac < 10 ? '0' + frac : String(frac);
+        return wholeStr + '.' + fracStr;
+      }
+
+      function renderTime() {
+        currentEl.textContent = formatTime(currentTime);
+        track.setAttribute('aria-valuenow', String(Math.round(currentTime * 100) / 100));
+        track.setAttribute('aria-valuetext', formatTime(currentTime) + ' of 24.00 seconds');
+      }
+
+      function renderPlayhead() {
+        var pct = (currentTime / DURATION) * 100;
+        playhead.style.left = pct + '%';
+      }
+
+      function renderBars(force) {
+        var playedCount = Math.floor((currentTime / DURATION) * BAR_COUNT);
+        if (currentTime >= DURATION) playedCount = BAR_COUNT;
+        if (!force && playedCount === lastPlayedIndex) return;
+        var from;
+        var to;
+        if (force || lastPlayedIndex < 0) {
+          from = 0;
+          to = BAR_COUNT;
+        } else {
+          from = Math.min(playedCount, lastPlayedIndex);
+          to = Math.max(playedCount, lastPlayedIndex);
+        }
+        for (var j = from; j < to; j++) {
+          var shouldBePlayed = j < playedCount;
+          var color = shouldBePlayed ? PLAYED_COLOR : AHEAD_COLOR;
+          if (bars[j].style.backgroundColor !== color) {
+            bars[j].style.backgroundColor = color;
+          }
+        }
+        lastPlayedIndex = playedCount;
+      }
+
+      function syncUI(forceBars) {
+        renderTime();
+        renderPlayhead();
+        renderBars(forceBars);
+      }
+
+      function setPlaying(next) {
+        playing = next;
+        playIcon.style.display = playing ? 'none' : 'block';
+        pauseIcon.style.display = playing ? 'block' : 'none';
+        playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      }
+
+      function stop() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        setPlaying(false);
+      }
+
+      function tick(timestamp) {
+        if (!playing) return;
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        var delta = (timestamp - lastTimestamp) / 1000;
+        lastTimestamp = timestamp;
+        currentTime += delta;
+        if (currentTime >= DURATION) {
+          currentTime = DURATION;
+          syncUI();
+          stop();
+          lastTimestamp = 0;
+          return;
+        }
+        syncUI();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function start() {
+        if (currentTime >= DURATION) {
+          currentTime = 0;
+          lastPlayedIndex = -1;
+          syncUI(true);
+        }
+        setPlaying(true);
+        lastTimestamp = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+
+      playBtn.addEventListener('click', function () {
+        if (playing) {
+          stop();
+        } else {
+          start();
+        }
+      });
+
+      function seekFromClientX(clientX) {
+        var rect = track.getBoundingClientRect();
+        var x = clamp(clientX - rect.left, 0, rect.width);
+        var ratio = rect.width > 0 ? x / rect.width : 0;
+        currentTime = ratio * DURATION;
+        if (currentTime > DURATION) currentTime = DURATION;
+        if (currentTime < 0) currentTime = 0;
+        syncUI(true);
+      }
+
+      track.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        track.setPointerCapture(e.pointerId);
+        seekFromClientX(e.clientX);
+        track.focus();
+      });
+
+      track.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        seekFromClientX(e.clientX);
+      });
+
+      track.addEventListener('pointerup', function (e) {
+        dragging = false;
+        if (track.hasPointerCapture(e.pointerId)) {
+          track.releasePointerCapture(e.pointerId);
+        }
+      });
+
+      track.addEventListener('pointercancel', function () {
+        dragging = false;
+      });
+
+      track.addEventListener('keydown', function (e) {
+        var handled = true;
+        if (e.key === 'ArrowLeft') {
+          currentTime = clamp(currentTime - 1, 0, DURATION);
+        } else if (e.key === 'ArrowRight') {
+          currentTime = clamp(currentTime + 1, 0, DURATION);
+        } else if (e.key === 'Home') {
+          currentTime = 0;
+        } else if (e.key === 'End') {
+          currentTime = DURATION;
+        } else {
+          handled = false;
+        }
+        if (handled) {
+          e.preventDefault();
+          syncUI(true);
+          if (currentTime >= DURATION && playing) {
+            stop();
+          }
+        }
+      });
+
+      syncUI(true);
+    })();
+  </script>
+</body>
+</html>
