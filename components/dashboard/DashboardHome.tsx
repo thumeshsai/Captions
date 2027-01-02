@@ -101,11 +101,8 @@ export function DashboardHome() {
     activeFileRef.current = file;
     setUploadError(null);
     setIsProbing(true);
-    setShowUploading(false);
+    setShowUploading(true);
     clearUploadTimer();
-    uploadTimerRef.current = window.setTimeout(() => {
-      if (!cancelledRef.current) setShowUploading(true);
-    }, 300);
 
     try {
       const duration = await readMediaDuration(file, kind);
@@ -245,43 +242,41 @@ export function DashboardHome() {
           </div>
         </div>
 
-        <div className={styles.uploadStatusArea} aria-live="polite">
-          {showUploading ? (
-            <div className={styles.uploadStatus} role="status">
-              <div className={styles.uploadStatusRow}>
-                <span className={styles.uploadStatusText}>Uploading your video...</span>
-                <button
-                  type="button"
-                  className={styles.uploadCancelBtn}
-                  onClick={(e) => { e.stopPropagation(); cancelUpload(); }}
-                >
-                  Cancel
-                </button>
-              </div>
-              <div className={styles.uploadProgressTrack} aria-hidden="true">
-                <div className={styles.uploadProgressIndeterminate} />
-              </div>
-            </div>
-          ) : null}
-
-          {uploadError ? (
-            <div className={styles.uploadErrorRow} role="alert">
-              <p className={styles.uploadError}>{uploadError}</p>
+        {showUploading ? (
+          <div className={styles.uploadStatus} role="status" aria-live="polite">
+            <div className={styles.uploadStatusRow}>
+              <span className={styles.uploadStatusText}>Uploading your video...</span>
               <button
                 type="button"
-                className={styles.uploadRetryBtn}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const last = activeFileRef.current;
-                  if (last) { void handleFile(last); }
-                  else { openPicker(); }
-                }}
+                className={styles.uploadCancelBtn}
+                onClick={(e) => { e.stopPropagation(); cancelUpload(); }}
               >
-                Try again
+                Cancel
               </button>
             </div>
-          ) : null}
-        </div>
+            <div className={styles.uploadProgressTrack} aria-hidden="true">
+              <div className={styles.uploadProgressIndeterminate} />
+            </div>
+          </div>
+        ) : null}
+
+        {uploadError ? (
+          <div className={styles.uploadErrorRow} role="alert">
+            <p className={styles.uploadError}>{uploadError}</p>
+            <button
+              type="button"
+              className={styles.uploadRetryBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                const last = activeFileRef.current;
+                if (last) { void handleFile(last); }
+                else { openPicker(); }
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
 
         <p className={styles.heroMeta}>
           Up to 3 minutes · {formatBytes(MAX_FILE_SIZE_BYTES)} · audio is extracted on your device
