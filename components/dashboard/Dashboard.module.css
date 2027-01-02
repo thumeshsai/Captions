@@ -655,16 +655,8 @@
   font-size: 12px;
   line-height: 1.45;
 }
-.uploadStatusArea {
-  min-height: 56px;
-  width: min(100%, 460px);
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 8px;
-}
 .uploadStatus {
+  width: min(100%, 460px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -716,6 +708,7 @@
   100% { transform: translateX(320%); }
 }
 .uploadErrorRow {
+  width: min(100%, 460px);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
