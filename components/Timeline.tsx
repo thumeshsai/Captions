@@ -46,8 +46,8 @@ type TimelineProps = {
   onPlayPause: () => void;
 };
 
-// Smaller lanes on short screens; updates on resize and rotation.
-const SHORT_QUERY = "(max-height: 749px)";
+// Smaller lanes only on very short screens (e.g. phones in landscape).
+const SHORT_QUERY = "(max-height: 599px)";
 function subscribeShort(onChange: () => void) {
   const mq = window.matchMedia(SHORT_QUERY);
   mq.addEventListener("change", onChange);
@@ -55,7 +55,7 @@ function subscribeShort(onChange: () => void) {
 }
 function useLaneSizes() {
   const compact = useSyncExternalStore(subscribeShort, () => window.matchMedia(SHORT_QUERY).matches, () => false);
-  return { laneH: compact ? 52 : 72, waveformH: compact ? 32 : 64 };
+  return { laneH: compact ? 56 : 60, waveformH: compact ? 44 : 72 };
 }
 const RULER_H = 28;
 // Lowest zoom used on first load, so captions stay readable ("Fit" still shows everything).
@@ -256,6 +256,49 @@ const BlocksLayer = memo(function BlocksLayer({ lanes, laneCount, pxPerSec, widt
   );
 });
 
+type WaveData = { peaks: [number, number][]; perSecond: number; loudest: number };
+
+function getWavePeaksFromChannel(channel: Float32Array, sampleRate: number, perSecond = 200): WaveData {
+  const size = Math.max(1, Math.floor(sampleRate / perSecond));
+  const peaks: [number, number][] = [];
+  let loudest = 0;
+
+  for (let i = 0; i < channel.length; i += size) {
+    let min = 0;
+    let max = 0;
+    for (let j = i; j < i + size && j < channel.length; j++) {
+      const v = channel[j] ?? 0;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    loudest = Math.max(loudest, max, -min);
+    peaks.push([min, max]);
+  }
+  return { peaks, perSecond, loudest: loudest || 1 };
+}
+
+function getWavePeaksFromFallback(fallbackPeaks: number[], duration: number, perSecond = 200): WaveData | null {
+  if (!fallbackPeaks || fallbackPeaks.length === 0) return null;
+  // fallbackPeaks are absolute peak values sampled across the full duration.
+  const total = Math.max(1, Math.ceil(Math.max(duration, 0.001) * perSecond));
+  const peaks: [number, number][] = new Array(total);
+  let loudest = 0;
+  for (let i = 0; i < total; i++) {
+    const t0 = i / perSecond;
+    const t1 = (i + 1) / perSecond;
+    const i0 = Math.floor((t0 / Math.max(duration, 0.001)) * fallbackPeaks.length);
+    const i1 = Math.max(i0 + 1, Math.floor((t1 / Math.max(duration, 0.001)) * fallbackPeaks.length));
+    let peak = 0;
+    for (let j = i0; j < i1 && j < fallbackPeaks.length; j++) {
+      const v = Math.abs(fallbackPeaks[j] ?? 0);
+      if (v > peak) peak = v;
+    }
+    loudest = Math.max(loudest, peak);
+    peaks[i] = [-peak, peak];
+  }
+  return { peaks, perSecond, loudest: loudest || 1 };
+}
+
 type WaveformProps = {
   mediaUrl?: string;
   width: number;
@@ -266,40 +309,26 @@ type WaveformProps = {
 const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime, fallbackPeaks }: WaveformProps) {
   const { waveformH } = useLaneSizes();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [peaks, setPeaks] = useState<{ min: number; max: number }[] | null>(null);
+  const [wave, setWave] = useState<WaveData | null>(null);
   const [loading, setLoading] = useState(false);
-  const cacheRef = useRef<{ url: string; data: { min: number; max: number }[]; width: number } | null>(null);
-  const decodeRef = useRef<{ url: string; channel: Float32Array } | null>(null);
+  const cacheRef = useRef<{ url: string; data: WaveData } | null>(null);
+  const decodeRef = useRef<{ url: string; channel: Float32Array; sampleRate: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const w = Math.max(1, Math.floor(width));
 
-    const buildFallback = () => {
-      if (!fallbackPeaks || fallbackPeaks.length === 0) return null;
-      const data: { min: number; max: number }[] = [];
-      for (let x = 0; x < w; x++) {
-        const i0 = Math.floor((x / w) * fallbackPeaks.length);
-        const i1 = Math.max(i0 + 1, Math.floor(((x + 1) / w) * fallbackPeaks.length));
-        let mn = 0, mx = 0;
-        for (let i = i0; i < i1 && i < fallbackPeaks.length; i++) { const v = Math.abs(fallbackPeaks[i]); mn = Math.min(mn, -v); mx = Math.max(mx, v); }
-        data.push({ min: mn, max: mx });
-      }
-      return data;
-    };
-
-    const fallback = buildFallback();
-    if (cacheRef.current && cacheRef.current.url === (mediaUrl ?? "") && cacheRef.current.width === w) {
-      setPeaks(cacheRef.current.data);
+    const fallback = getWavePeaksFromFallback(fallbackPeaks, duration);
+    if (cacheRef.current && cacheRef.current.url === (mediaUrl ?? "")) {
+      setWave(cacheRef.current.data);
       return;
     }
     if (fallback) {
-      setPeaks(fallback);
+      setWave(fallback);
     }
 
     async function run() {
       if (!mediaUrl) {
-        if (!cancelled) setPeaks(fallback);
+        if (!cancelled) setWave(fallback);
         return;
       }
       try {
@@ -312,35 +341,24 @@ const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime
           const audioCtx = new Ctx();
           try {
             const audio = await audioCtx.decodeAudioData(buf.slice(0));
-            decoded = { url: mediaUrl, channel: audio.getChannelData(0).slice(0) };
+            decoded = { url: mediaUrl, channel: audio.getChannelData(0).slice(0), sampleRate: audio.sampleRate };
             decodeRef.current = decoded;
           } finally {
             await audioCtx.close().catch(() => undefined);
           }
         }
         if (cancelled || !decoded) return;
-        const channel = decoded.channel;
-        const total = channel.length;
-        const data: { min: number; max: number }[] = new Array(w);
-        for (let x = 0; x < w; x++) {
-          const startPx = Math.floor((x / w) * total);
-          const endPx = Math.max(startPx + 1, Math.floor(((x + 1) / w) * total));
-          let mn = 1, mx = -1;
-          const step = Math.max(1, Math.floor((endPx - startPx) / 200));
-          for (let i = startPx; i < endPx; i += step) { const v = channel[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
-          if (mn === 1 && mx === -1) { mn = 0; mx = 0; }
-          data[x] = { min: mn, max: mx };
-        }
-        if (!cancelled) { cacheRef.current = { url: mediaUrl, data, width: w }; setPeaks(data); }
+        const data = getWavePeaksFromChannel(decoded.channel, decoded.sampleRate, 200);
+        if (!cancelled) { cacheRef.current = { url: mediaUrl, data }; setWave(data); }
       } catch {
-        if (!cancelled) setPeaks((prev) => prev && prev.length > 0 ? prev : fallback);
+        if (!cancelled) setWave((prev) => (prev && prev.peaks.length > 0 ? prev : fallback));
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     run();
     return () => { cancelled = true; };
-  }, [mediaUrl, width, fallbackPeaks]);
+  }, [mediaUrl, duration, fallbackPeaks]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -358,23 +376,59 @@ const Waveform = memo(function Waveform({ mediaUrl, width, duration, currentTime
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "#12110f";
     ctx.fillRect(0, 0, w, h);
-    if (!peaks || peaks.length === 0) {
+    if (!wave || wave.peaks.length === 0) {
       ctx.fillStyle = "rgba(242,184,75,0.18)";
       ctx.fillRect(0, h / 2 - 1, w, 2);
       ctx.restore();
       return;
     }
-    const playX = Math.max(0, Math.min(w, (currentTime / Math.max(duration, 0.001)) * w));
+
+    const startTime = 0;
+    const endTime = Math.max(duration, 0.001);
+    const playX = Math.max(0, Math.min(w, (currentTime / endTime) * w));
     const mid = h / 2;
-    for (let x = 0; x < w; x++) {
-      const p = peaks[x] ?? { min: 0, max: 0 };
-      const top = mid - Math.max(1, p.max * (mid - 4));
-      const bot = mid - Math.min(-1, p.min * (mid - 4));
-      ctx.fillStyle = x <= playX ? "#f2b84b" : "rgba(242,184,75,0.40)";
-      ctx.fillRect(x, top, 1, Math.max(1, bot - top));
-    }
+    const step = ((endTime - startTime) * wave.perSecond) / w;
+    const shape = (v: number) => Math.sign(v) * Math.pow(Math.abs(v) / wave.loudest, 2);
+
+    const sampleAt = (x: number) => {
+      const from = Math.floor(startTime * wave.perSecond + x * step);
+      const to = Math.max(from + 1, Math.floor(from + step));
+      let min = 0;
+      let max = 0;
+      for (let i = from; i < to && i < wave.peaks.length; i++) {
+        const p = wave.peaks[i];
+        if (!p) continue;
+        if (p[0] < min) min = p[0];
+        if (p[1] > max) max = p[1];
+      }
+      const top = mid - shape(max) * (mid - 2);
+      const bottom = mid - shape(min) * (mid - 2);
+      return { top, bottom };
+    };
+
+    const drawPass = (color: string, xStart: number, xEnd: number) => {
+      if (xEnd <= xStart) return;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      const first = sampleAt(xStart);
+      ctx.moveTo(xStart, first.top);
+      for (let x = xStart + 1; x < xEnd; x++) {
+        ctx.lineTo(x, sampleAt(x).top);
+      }
+      const last = sampleAt(xEnd - 1);
+      ctx.lineTo(xEnd - 1, last.bottom);
+      for (let x = xEnd - 2; x >= xStart; x--) {
+        ctx.lineTo(x, sampleAt(x).bottom);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const split = Math.max(0, Math.min(w, Math.floor(playX)));
+    drawPass("rgba(242,184,75,0.40)", 0, w);
+    drawPass("#f2b84b", 0, Math.min(w, split + 1));
     ctx.restore();
-  }, [peaks, width, currentTime, duration, waveformH]);
+  }, [wave, width, currentTime, duration, waveformH]);
 
   return (
     <div className={styles.waveform} style={{ width, height: waveformH }}>
